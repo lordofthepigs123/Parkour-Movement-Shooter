@@ -43,11 +43,14 @@ public class EnviromentInteractionStateMachine : StateManager<EnviromentInteract
     [SerializeField] private AnimationCurve _strideFWDCurve;
     [SerializeField] private AnimationCurve _strideVelToDisCurve;
     [SerializeField] private AnimationCurve _footLiftCurve;
-    [SerializeField] private float _strideDisFallVel;
     [SerializeField] private float _maxStepDownDis;
+    [SerializeField] private float _wallRayLower;
+    [SerializeField] private float _wallRayVelMult;
+    [SerializeField] private float _transRatioMod;
+    [SerializeField] private float _wallStrideRatioMod;
     [SerializeField] private float _placeOffsetDis;
     [SerializeField] private float _resetDur;
-    [SerializeField][Range(1,2)] private float _resetDurMod; 
+    [SerializeField] [Range(1,2)] private float _resetDurMod; 
     [SerializeField] private float _ikEnterDur;
     [SerializeField] private float _ikExitDur;
     [SerializeField] [Range(0,1)] private float _minCompleteRatio;
@@ -64,6 +67,7 @@ public class EnviromentInteractionStateMachine : StateManager<EnviromentInteract
     [SerializeField] private float _maxAngleChange;
     [SerializeField] private float _breakMult;
     [SerializeField] private float _rayNormalFac;
+    [SerializeField] private float _rayNWallFac;
     [SerializeField] private float _slopeLowerMax;
     [SerializeField] private float _footLength;
     [Header("Air control")]
@@ -77,7 +81,6 @@ public class EnviromentInteractionStateMachine : StateManager<EnviromentInteract
     [SerializeField] private float _airTipMaxRepelDis;
     [SerializeField] private float _airTipRepelMult;
     [SerializeField] private float _posLerpSpeedMod;
-    [SerializeField] [Range(0,1)] private float _airFootAngleMult;
     [Header("Arm control")]
     [SerializeField] private RangedHandler _rh;
     [SerializeField] private MeleeHandler _mh;
@@ -94,11 +97,11 @@ public class EnviromentInteractionStateMachine : StateManager<EnviromentInteract
     private void Start()
     {
         _context = new EnviromentInteractionContext(this, _hipsConstraint, _leftLegIkConstraint, _rightLegIkConstraint, _leftArmIkConstraint, _rightArmIkConstraint, _fwdAirSearchReference, _bwdAirSearchReference, _rb, _rootCollider, _rootBodyTransform, _mr, _groundLayer,
-        _strideBACCurve, _strideFWDCurve, _strideVelToDisCurve, _footLiftCurve, _maxVelocityMod, _strideDisFallVel,
-        _maxStepDownDis, _placeOffsetDis, _resetDur, _resetDurMod, _ikEnterDur, _ikExitDur, _minCompleteRatio, _strideCurve,
+        _strideBACCurve, _strideFWDCurve, _strideVelToDisCurve, _footLiftCurve, _maxVelocityMod,
+        _maxStepDownDis, _wallRayLower, _wallRayVelMult, _transRatioMod, _wallStrideRatioMod, _placeOffsetDis, _resetDur, _resetDurMod, _ikEnterDur, _ikExitDur, _minCompleteRatio, _strideCurve,
         _footRotCurve, _strideHeightCurve, _minCenterDisplacement, _maxReverseSpeed, _speedLimiterThreshold, _stepDirThresholdBuf, _smoothNormalMult, _hipDisToHeight, _hipBounceSmooth, _hipPosSmooth, _hipLerpSmooth,
-        _strechGive, _backRunDivisor, _maxAngleChange, _breakMult, _rayNormalFac, _slopeLowerMax, _footLength, _fd, _airPosLerpCurve, _airDisLegExtendCurve, _timeCap, _airRotLerpMult, 
-        _airHipMaxRepelDis, _airHipRepelMult, _airTipMaxRepelDis, _airTipRepelMult, _posLerpSpeedMod, _airFootAngleMult, _maxHipFlexVert, _maxHipFlexOff, _hipFlexMod, _rh, _mh);
+        _strechGive, _backRunDivisor, _maxAngleChange, _breakMult, _rayNormalFac, _rayNWallFac, _slopeLowerMax, _footLength, _fd, _airPosLerpCurve, _airDisLegExtendCurve, _timeCap, _airRotLerpMult, 
+        _airHipMaxRepelDis, _airHipRepelMult, _airTipMaxRepelDis, _airTipRepelMult, _posLerpSpeedMod, _maxHipFlexVert, _maxHipFlexOff, _hipFlexMod, _rh, _mh);
         
         //create new leg state machines and reference their context info
         _leftFootMac = gameObject.AddComponent<LegStateMachine>();

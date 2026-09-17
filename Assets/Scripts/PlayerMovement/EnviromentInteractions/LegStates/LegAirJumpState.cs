@@ -20,7 +20,8 @@ public class LegAirJumpState : LegState
     }
     public override void UpdateState()
     {
-        LContext.FindFootNormal(-Co.RootTransform.up);
+        Vector3 footSearchNormal = -Co.RootTransform.up - Co.Cm.wallNormal * 2;
+        LContext.FindFootNormal(footSearchNormal);
 
         //find and set next IK target
         FindNextIkAirPosition();

@@ -15,6 +15,7 @@ public class WalkState : EnviromentInteractionState
     public override void UpdateState()
     {
         Context.GetPlayerNormal();
+        Context.UpdateWallDistanceNormal();
         CalculateStrideHipHeight();
 
         SetHipTarget(Context.HipPos, Context.HipNormal);
@@ -49,9 +50,9 @@ public class WalkState : EnviromentInteractionState
     private void CalculateStrideHipHeight()
     {
         //lower height based on foot distance cycle and speed
-        Vector3 targetDif = Context.LegTargetTransform[EnviromentInteractionContext.EBodySide.LEFT].position - Context.LegTargetTransform[EnviromentInteractionContext.EBodySide.RIGHT].position;
-        targetDif = Vector3.ProjectOnPlane(targetDif, Context.SmoothPlayerNormal);
-        float disRatio = targetDif.magnitude / (Context.FrontalStride + Context.BackStride);
+        Vector3 footDif = Context.FootTransform[EnviromentInteractionContext.EBodySide.LEFT].position - Context.FootTransform[EnviromentInteractionContext.EBodySide.RIGHT].position;
+        footDif = Vector3.ProjectOnPlane(footDif, Context.SmoothPlayerNormal);
+        float disRatio = footDif.magnitude / (Context.FrontalStride + Context.BackStride + 0.3f);
         disRatio = Mathf.Clamp(disRatio, 0, 1);
         float normalMult = Context.HipDisToHeight.Evaluate(disRatio);
         //lower height on slopes

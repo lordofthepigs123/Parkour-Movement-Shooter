@@ -1,7 +1,4 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using DG.Tweening;
 using System;
 
 public class FreeFall : PhysicsBody
@@ -61,7 +58,6 @@ public class FreeFall : PhysicsBody
 
     [Header("Components")]
     private PlayerStateMachine sm;
-    private PlayerColliderManager cm;
     private PlayerCam pc;
     private SlideRoll sr; 
     private PlayerGrind pg;
@@ -108,7 +104,7 @@ public class FreeFall : PhysicsBody
 
     private void StateMachine()
     {
-        bool otherMode = (cm.grounded || sm.rolling || sm.sliding || pg.lockedWithRail || sm.wallRunning || cm.touchingWall);
+        bool otherMode = (cm.Grounded || sm.rolling || sm.sliding || pg.lockedWithRail || sm.wallRunning || cm.TouchingWall);
 
         if (state == FallState.idle)
         {

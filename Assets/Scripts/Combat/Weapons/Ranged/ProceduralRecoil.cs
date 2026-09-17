@@ -53,7 +53,7 @@ public class ProceduralRecoil : MonoBehaviour
 
     private void recoilBoost()
     {
-        if (!cm.grounded)
+        if (!cm.Grounded)
         {
             float newBoostForce = boostForce / ps.weight.Value * 100;
             rb.AddForce(-cam.forward * newBoostForce, ForceMode.Impulse);

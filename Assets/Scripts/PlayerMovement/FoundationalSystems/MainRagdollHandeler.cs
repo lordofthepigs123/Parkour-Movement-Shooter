@@ -14,6 +14,10 @@ public class MainRagdollHandeler : PhysicsBody
     [SerializeField] float friction_standUp;
     [SerializeField] float speedMult_WallRun;
     [SerializeField] float friction_WallRun;
+    [SerializeField] float angle_WallRun;
+    [SerializeField] float angle_WallRunUp;
+    [SerializeField] float angle_WallRunDwn;
+    [SerializeField] float angle_WallResDwn;
     [SerializeField] float speedMult_Prone;
     [SerializeField] float friction_Prone;
     [SerializeField] float maxYTiltSpeed;
@@ -23,17 +27,18 @@ public class MainRagdollHandeler : PhysicsBody
     [SerializeField] float legDirectionStrength;
     [SerializeField] float deflectionMult;
     public float AngularSet;
+    [SerializeField] AnimationCurve wallTiltAway; // 0 - 1
 
     [HideInInspector] public float AngularDif;
     [HideInInspector] public Vector3 FixedRbNetAccel {get; private set;}
     [HideInInspector] public Vector3 GeneralLegDirection;
+    [HideInInspector] public Vector3 WallDistanceNormal; // projected, magnitude inidcates distance ratio 0 - 1, when foot running towards wall
 
     [Header("Components")]
     private PlayerMovement pm;
     private WallRunning wr;
     private PlayerGrind pg;
     [HideInInspector] public PlayerStateMachine sm;
-    [HideInInspector] public PlayerColliderManager cm;
     [HideInInspector] public Transform Cam => cam;
     private HeatHandler hh;
     [SerializeField] private Transform bodyDirection;
@@ -118,7 +123,7 @@ public class MainRagdollHandeler : PhysicsBody
             spdMult_ang = speedMult_WallRun;
             angFriction = friction_WallRun;
             Vector3 tempSide = Vector3.Cross(Vector3.up, wr._wallNormal);
-            desiRotation = frictionAngDeflect() * Quaternion.AngleAxis(60, tempSide) * bodyDirection.rotation;
+            desiRotation = frictionAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * Quaternion.AngleAxis(angle_WallRunUp-90, tempSide) * bodyDirection.rotation;
             movementForces(1);
             angularResistance();
         }
@@ -128,7 +133,7 @@ public class MainRagdollHandeler : PhysicsBody
             spdMult_ang = speedMult_WallRun;
             angFriction = friction_WallRun;
             Vector3 tempSide = Vector3.Cross(Vector3.up, wr._wallNormal);
-            desiRotation = frictionAngDeflect() * Quaternion.AngleAxis(10, tempSide) * bodyDirection.rotation;
+            desiRotation = frictionAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * Quaternion.AngleAxis(angle_WallResDwn-90, tempSide) * bodyDirection.rotation;
             movementForces(1);
             angularResistance();
         }
@@ -139,7 +144,7 @@ public class MainRagdollHandeler : PhysicsBody
             angFriction = friction_WallRun;
             Vector3 tempSide = Vector3.Cross(Vector3.up, wr._wallNormal);
             Quaternion flipRot = Quaternion.FromToRotation(Vector3.Reflect(bodyDirection.rotation * Vector3.forward, wr._wallNormal), bodyDirection.rotation * Vector3.forward);
-            desiRotation = frictionAngDeflect() * flipRot * Quaternion.AngleAxis(90, tempSide) * bodyDirection.rotation;
+            desiRotation = frictionAngDeflect() * flipRot * Quaternion.FromToRotation(Vector3.up, wr._wallNormal)  * Quaternion.AngleAxis(angle_WallRunDwn-90, tempSide) * bodyDirection.rotation;
             movementForces(1);
             angularResistance();
             //add camera restrictions#
@@ -150,7 +155,7 @@ public class MainRagdollHandeler : PhysicsBody
             spdMult_ang = speedMult_WallRun;
             angFriction = friction_WallRun;
             Vector3 tempForward = Vector3.Cross(Vector3.up, wr._wallNormal);
-            desiRotation = frictionAngDeflect() * Quaternion.AngleAxis(30, tempForward) * bodyDirection.rotation;
+            desiRotation = frictionAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * Quaternion.AngleAxis(angle_WallRun-90, tempForward) * bodyDirection.rotation;
             movementForces(1);
             angularResistance();
         }
@@ -184,11 +189,23 @@ public class MainRagdollHandeler : PhysicsBody
         {
             spdMult_ang = baseSpdAng;
             angFriction = baseFricAng;
-            if (pm.OnSlope())
+            
+            float velMult = -Vector3.Dot(WallDistanceNormal, rb.linearVelocity.normalized);
+            Quaternion tiltAway = Quaternion.identity;
+            if (WallDistanceNormal.magnitude > 0 && velMult > 0)
             {
-                
+                //Debug.Log(WallDistanceNormal.magnitude);
+                // tilt away from incoming collision/stepOn wall
+                float progressRatio = WallDistanceNormal.magnitude; // how close to wall
+                float aproachDot = Mathf.Abs(velMult);
+                float finalAngle = Mathf.Lerp(angle_WallRun, angle_WallRunUp, aproachDot); // Final predicted angle when on wall
+                float activeAngle = finalAngle * wallTiltAway.Evaluate(progressRatio);
+
+                Vector3 normalAxis = Vector3.Cross(Vector3.up, WallDistanceNormal);
+                tiltAway = Quaternion.FromToRotation(Vector3.up, WallDistanceNormal) * Quaternion.AngleAxis(activeAngle-90, normalAxis);
             }
-            desiRotation = frictionAngDeflect() * bodyDirection.rotation;
+
+            desiRotation = frictionAngDeflect() * tiltAway * bodyDirection.rotation;
             movementForces(1);
             //pitchForces(1);
             angularResistance();

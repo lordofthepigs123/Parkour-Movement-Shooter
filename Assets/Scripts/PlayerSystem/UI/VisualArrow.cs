@@ -84,7 +84,7 @@ public class VisualArrow : MonoBehaviour
         //input arrow
         //apply rotation
         Vector3 inputs = ih.baseInputDir;
-        if (cm.touchingWall)
+        if (cm.TouchingWall)
         {
             inputs = ih.planeInputDir(cm.wallNormal,false);
         }

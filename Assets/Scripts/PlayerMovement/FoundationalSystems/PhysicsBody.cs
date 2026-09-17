@@ -18,6 +18,7 @@ public class PhysicsBody : MonoBehaviour
 
     protected Quaternion desiRotation;
     protected Rigidbody rb;
+    [HideInInspector] public PlayerColliderManager cm;
     protected InputHandler ih;
     protected FreeFall ff;
     protected float angFriction;
@@ -58,34 +59,35 @@ public class PhysicsBody : MonoBehaviour
         Quaternion lerpTwist = Quaternion.Lerp(Quaternion.identity, twist, 1 / fullTheta2 * spdMult_ang * Time.fixedDeltaTime * strength);
         //Debug.Log(1 / w.magnitude + "time");
         Quaternion segmentRot = lerpTwist * lerpSwing * rb.rotation;
-        Debug.DrawRay(rb.position, transUp * 2.9f, Color.blue);
-        Debug.DrawRay(rb.position, transFwd * 1.4f, Color.blue);
+        //Debug.DrawRay(rb.position, transUp * 2.9f, Color.blue);
+        //Debug.DrawRay(rb.position, transFwd * 1.4f, Color.blue);
 
         //Debug.DrawRay(rb.position, segmentRot * Vector3.up * 3f, Color.red);
         //Debug.DrawRay(rb.position, segmentRot * Vector3.forward * 1.5f, Color.red);
 
+        float torqueMult = Mathf.Pow(spdMult_ang * strength, 0.3f) / Time.fixedDeltaTime;
+
         Vector3 desiDir = segmentRot * Vector3.up;
         var x1 = Vector3.Cross(transUp, desiDir.normalized);
         float theta1 = Vector3.Angle(transUp, desiDir.normalized) * Mathf.Deg2Rad;//remaning swing angle
-        Vector3 w1 = x1.normalized * fullTheta1 / Time.fixedDeltaTime * Mathf.Pow(spdMult_ang * strength, 0.3f); // d/t = ang v
+        Vector3 w1 = x1.normalized * fullTheta1 * torqueMult; // d/t = ang v
         //Vector3 currentSwing = Vector3.Project(rb.angularVelocity, fullDesiRot);
 
         Vector3 desiRot = segmentRot * Vector3.forward;
         var x2 = Vector3.Cross(transFwd, desiRot.normalized);
         float theta2 = Vector3.Angle(lerpSwing * transFwd, desiRot) * Mathf.Deg2Rad;//remaning twist angle
-        Vector3 w2 = x2.normalized * fullTheta2 / Time.fixedDeltaTime * Mathf.Pow(spdMult_ang * strength, 0.3f); // d/t = ang v
+        Vector3 w2 = x2.normalized * fullTheta2 * torqueMult; // d/t = ang v
         //Vector3 currentTwist = Vector3.Project(rb.angularVelocity, fullDesiDir);
 
         Quaternion q = rb.rotation * rb.inertiaTensorRotation;
 
-        Vector3 t1 = q * Vector3.Scale(rb.inertiaTensor, Quaternion.Inverse(q) * w1);//scale
+        Vector3 t1 = q * Vector3.Scale(rb.inertiaTensor, Quaternion.Inverse(q) * w1);
         Vector3 t2 = q * Vector3.Scale(rb.inertiaTensor, Quaternion.Inverse(q) * w2);
 
 
         Vector3 t = t1 + t2;
 
-        t -= Vector3.ProjectOnPlane(rb.angularVelocity, desiDir) + Vector3.ProjectOnPlane(rb.angularVelocity, desiDir);
-        //t -= rb.angularVelocity;
+        t -= Vector3.ProjectOnPlane(rb.angularVelocity, desiDir);
 
         Vector3 tempCross = Vector3.Cross(desiDir, transUp);
         if (Vector3.ProjectOnPlane(rb.angularVelocity, tempCross).magnitude > fullTheta1 * Time.fixedDeltaTime)
@@ -95,24 +97,11 @@ public class PhysicsBody : MonoBehaviour
         if (Vector3.ProjectOnPlane(rb.angularVelocity, tempCross).magnitude > fullTheta2 * Time.fixedDeltaTime)
             t -= Vector3.ProjectOnPlane(rb.angularVelocity, tempCross);
 
-        Debug.DrawRay(rb.position, fullDesiRot * 1.5f, Color.yellow);
-        Debug.DrawRay(rb.position, fullDesiDir * 2.3f, Color.yellow);
+        //Debug.DrawRay(rb.position, fullDesiRot * 1.5f, Color.yellow, 0.2f);
+        //Debug.DrawRay(rb.position, fullDesiDir * 2.3f, Color.purple, 0.2f);
 
-        /*
-        //determine torque required to move
-        Vector3 desiDir = desiRotation * Vector3.up;
-        var x = Vector3.Cross(playerBody.up, desiDir.normalized);
-        float theta = Mathf.Asin(x.magnitude);
-        Vector3 w = x.normalized * theta / Time.fixedDeltaTime; // d/t = ang v
-        Quaternion q = playerBody.rotation * rb.inertiaTensorRotation;
-        Vector3 t1 = q * Vector3.Scale(rb.inertiaTensor, Quaternion.Inverse(q) * w) * strength;
-        Vector3 tempVel = Vector3.ProjectOnPlane(rb.angularVelocity, desiDir);
-        float tempAng = Vector3.Angle(desiDir, playerBody.up) * Mathf.Deg2Rad;
-        //Mathf.SmoothDampAngle(tempAng, 0, ref tempVel, 1);
-        */
+        t += CollisionForces();// resist torque forces as result of collision
 
-        //if (tempVel.magnitude > tempAng)//reverse force if velocity excedes distance remaning
-        //    t -= tempVel;
         //add torque
         if (!float.IsNaN(t.x))
             rb.AddTorque(t, ForceMode.Force);
@@ -186,7 +175,7 @@ public class PhysicsBody : MonoBehaviour
 
         //AddForce
         rb.AddForce(applyForce, ForceMode.Force);
-        Debug.DrawRay(transform.position, applyForce * 2, Color.darkOrange, 3);
+        //Debug.DrawRay(transform.position, applyForce * 2, Color.darkOrange, 3);
 
         //resulting torque
         resistanceCalc(resistancePercent);
@@ -259,7 +248,7 @@ public class PhysicsBody : MonoBehaviour
         leanAngle *= angMult;//exageration
 
         Quaternion tempNormal = Quaternion.FromToRotation(Vector3.up, upSpline) * orientation.rotation;//set normal of rail as up
-        Debug.DrawRay(transform.position, upSpline * 4, Color.white);
+        //Debug.DrawRay(transform.position, upSpline * 4, Color.white);
 
         desiRotation = tempNormal * Quaternion.AngleAxis(leanAngle, flatVel);//apply angle
 
@@ -279,15 +268,15 @@ public class PhysicsBody : MonoBehaviour
         //add torque
         if (!float.IsNaN(t1.x))
             rb.AddTorque(t1, ForceMode.Force);
-        Debug.DrawRay(transform.position, t1 * 4, Color.cyan);
+        //Debug.DrawRay(transform.position, t1 * 4, Color.cyan);
 
         //determine torque to get desi angle
         Vector3 t2 = Vector3.Cross(playerBody.forward, desiRotation * Vector3.forward) * spdMult_ang;
         if (!float.IsNaN(t2.x))
             rb.AddTorque(t2, ForceMode.Force);
 
-        Debug.DrawRay(transform.position, modedDir * 4, Color.red);
-        Debug.DrawRay(transform.position, Vector3.up * 5, Color.green);
+        //Debug.DrawRay(transform.position, modedDir * 4, Color.red);
+        //Debug.DrawRay(transform.position, Vector3.up * 5, Color.green);
 
         //addjust vertical angle
         Vector3 vertDif = Vector3.SignedAngle(playerBody.up, upSpline, leftSpline) * Mathf.Deg2Rad * leftSpline - Vector3.Project(rb.GetAccumulatedTorque(), leftSpline);
@@ -338,5 +327,15 @@ public class PhysicsBody : MonoBehaviour
         Vector3 accel = (rb.linearVelocity - lastVel) / timeStep;
         lastVel = rb.linearVelocity;
         return accel;
+    }
+
+    protected Vector3 CollisionForces()
+    {
+        if (cm.colTorque.magnitude == 0) return Vector3.zero;
+
+        Vector3 adjustAVel = rb.angularVelocity / (cm.colTorque.magnitude * Time.fixedDeltaTime);
+        float tempDot = Vector3.Dot(adjustAVel, cm.colTorque.normalized);
+        float tempMult = Mathf.Clamp(tempDot, 0, 1);// multiplier 0 - 1 
+        return -cm.colTorque * tempMult;
     }
 }

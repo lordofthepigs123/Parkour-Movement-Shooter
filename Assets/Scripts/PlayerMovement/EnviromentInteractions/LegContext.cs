@@ -33,8 +33,9 @@ public class LegContext
     public TwoBoneIKConstraint ThisIkConstraint => _thisIkConstraint;
     public Transform ThisLegTransform => _thisLegTransform;//hip
     public Transform ThisTargetTransform => _thisTargetTransform;
-    public Vector3 ThisLegNormal {get; private set;} // normal of ground below current foot
+    public Vector3 ThisLegNormal => Context.StrideNormal[Side]; // normal of ground below current foot
     public Vector3 ThisLegPoint {get; private set;} // point of hit below foot
+    public Vector3 ThisStepNormal => Context.StepNormal[Side];
     public Quaternion OriginalFootRot {get; private set;}
     public float LegLength => _legLength;
     public float WaistToDownDist => LegLength + Context.MaxStepDownDis; //from waist to largest step down distance
@@ -43,6 +44,7 @@ public class LegContext
     public EnviromentInteractionContext Context {get; private set;}
     public Dictionary<Side, bool> ThisOppositeInvalidState => Context.OppositeInvalidState;
     public Vector3 StepPos; //current estimate final pos
+    public Vector3 LastStepPos;
     public Collider StepCol;
     public Vector3 StridePos; //lerped position based on pos body og vs current / fwd stride
     public Quaternion StrideRotation;
@@ -51,6 +53,7 @@ public class LegContext
     public Vector3 StartNormal; //foot position at stride start
     public Vector3 RayDirNormal; //direction used for raycast check step position, blend between currentNormal and root.up
     public bool StrideInAir;
+    public bool StrideOnWall;
     public Vector3 LockedPosition; //target postion on current frame
     public Quaternion LockedRotation;
     public enum FrontLeg
@@ -67,13 +70,16 @@ public class LegContext
 
     private float CalculatelegLength()
     {
-        return (ThisIkConstraint.data.tip.position - ThisLegTransform.position).magnitude;
+        float total;
+        total = (ThisLegTransform.position - ThisIkConstraint.data.mid.position).magnitude;
+        total += (ThisIkConstraint.data.mid.position - ThisIkConstraint.data.tip.position).magnitude;
+        return total;
     }
 
     public void FindFootNormal(Vector3 RayDir)
     {
         RaycastHit temp = GetStepPointRaycast(WaistToDownDist * RayDir.normalized, ThisIkConstraint.data.tip.position);
-        ThisLegNormal = temp.normal; // zero if no hit
+        Context.StrideNormal[Side] = temp.normal; // zero if no hit
         ThisLegPoint = temp.point; // zero if no hit
     }
 
@@ -92,26 +98,41 @@ public class LegContext
         return pointHit;
     }
 
-    
-    public float DistanceFromCenterFlat(Vector3 comparePoint, Side ebodySide)
+    public Vector3 PointOnGround(Vector3 point)
     {
-        //behind is negative, infront positive
+        if (ThisLegNormal.magnitude == 0) return point;
+        Vector3 pGround = point + Vector3.Project(ThisLegPoint - point, ThisLegNormal); // zero if no hit
+        return pGround;
+    }   
+
+    public float DistanceToCenterFlat(Vector3 center, Vector3 reference)
+    {
+        //when center behind is negative, infront positive
         Vector3 velNormal = Vector3.ProjectOnPlane(Context.Rb.linearVelocity + Context.RootTransform.forward * 0.1f, ThisLegNormal).normalized;
-        Vector3 distance = comparePoint - Context.LegIkConstraint[ebodySide].data.root.position;
+        Vector3 distance = center - reference;
         Vector3 flatDis = Vector3.ProjectOnPlane(distance, ThisLegNormal);
         float sign = Vector3.Dot(velNormal, Vector3.Project(distance.normalized,velNormal).normalized);
         return flatDis.magnitude * sign;
     }
 
+    public float DistanceToCenterProjected(Vector3 center, Vector3 reference, Vector3 step) // used when in step
+    {
+        Vector3 displace = PointOnGround(center) - reference;
+        Vector3 route = step - reference;
+        Vector3 projectDis = Vector3.Project(displace, route);
+        return projectDis.magnitude;
+    }
+    
+    /*
     public Vector3 TranslateAdjustOnNormal(Vector3 point)
     {
         // translate foot tip pos to equivalent point on floor that simulates realistic gravitational stabilize on slopes
         Vector3 rootToground = RootToGround();
-        float targetMag = Mathf.Cos(Vector3.Angle(rootToground, -ThisLegNormal)) * rootToground.magnitude; // a = cos() * h
-        Vector3 target = ThisIkConstraint.data.root.position - targetMag * ThisLegNormal; // calc third point on right triangle
-        Vector3 hitToTarget = target - (ThisIkConstraint.data.root.position + rootToground); // calc translation along ground plane
+        float targetMag = Mathf.Cos(Vector3.Angle(rootToground, -ThisLegNormal) * Mathf.Deg2Rad) * rootToground.magnitude; // a = cos() * h
+        Vector3 hitToTarget = -targetMag * ThisLegNormal - rootToground; // calc translation along ground plane
         return point + hitToTarget; // apply translation
     }
+    */
 
     public void RotationAdjust()
     {

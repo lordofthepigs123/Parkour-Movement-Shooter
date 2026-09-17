@@ -96,7 +96,7 @@ public class Melee : MonoBehaviour
                 timeSinceAttack = 0;
                 charging = false;
 
-                if (!cm.grounded)
+                if (!cm.Grounded)
                 {
                     wedge.raycasting = true;
                 }
@@ -118,7 +118,7 @@ public class Melee : MonoBehaviour
                 //reset timer
                 timeSinceAttack = 0;
 
-                if (!cm.grounded)
+                if (!cm.Grounded)
                 {
                     if (Physics.Raycast(cam.transform.position, cam.transform.forward, out rayHit, meleeBoostRange, attackLayer))
                     {
@@ -184,7 +184,7 @@ public class Melee : MonoBehaviour
             }
         }
 
-        if (!cm.grounded && ms.pParry)
+        if (!cm.Grounded && ms.pParry)
         {
             if (Physics.Raycast(cam.transform.position, cam.transform.forward, out pRayHit, parryBoostRange, parryLayer))
             {

@@ -58,7 +58,7 @@ public class PlayerMovement : MonoBehaviour
     private void Update()
     {
         //koyote time
-        if (exitTimer > 0 || !cm.touchingWall)
+        if (exitTimer > 0 || !cm.TouchingWall)
             exitTimer -= Time.deltaTime;
         else
         {
@@ -66,7 +66,7 @@ public class PlayerMovement : MonoBehaviour
             sm.exitingSlope = false;
         }
         
-        if (cm.grounded && readyToJump)
+        if (cm.Grounded && readyToJump)
         {
             canJump = true;
         }
@@ -108,7 +108,7 @@ public class PlayerMovement : MonoBehaviour
     private void MovePlayer()
     {
         moveDirection = ih.baseInputDir;
-        if (cm.touchingWall)
+        if (cm.TouchingWall)
             moveDirection = ih.planeInputDir(cm.wallNormal, false);
 
         if (OnSlope() && !sm.exitingSlope)
@@ -136,7 +136,7 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        if (cm.grounded)
+        if (cm.Grounded)
         {
             rb.AddForce(moveDirection * moveSpeed * ps.SPD.Value / 11, ForceMode.Force);
             return;

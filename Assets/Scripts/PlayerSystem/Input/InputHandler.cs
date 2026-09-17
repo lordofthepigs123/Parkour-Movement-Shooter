@@ -1,12 +1,18 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class InputHandler : MonoBehaviour
 {
+    [Header("InputHandler")]
+    [Header("Components")]
     [SerializeField] Transform orientation;
     public Vector3 baseInputDir;
     public Vector3 lastInputDir;
+    [Header("Testing")]
+    [SerializeField] bool holdW;
+    [SerializeField] bool holdA;
+    [SerializeField] bool holdS;
+    [SerializeField] bool holdD;
+    [Header("KeyBinds")]
     public float acuTime;
     public float buffSPACE;
     private float BufferCounterSPACE;
@@ -138,10 +144,14 @@ public class InputHandler : MonoBehaviour
             heldSPACE = false;
         }
 
-        //horizontal
         keyHorizontal = Input.GetAxisRaw("Horizontal");
-        //vertical
         keyVertical = Input.GetAxisRaw("Vertical");
+
+        //Testing
+        keyHorizontal += holdD ? 1 : 0;
+        keyHorizontal += holdA ? -1 : 0;
+        keyVertical += holdW ? 1 : 0;
+        keyVertical += holdS ? -1 : 0;
         //Universal Input direction
         baseInputDir = (orientation.forward * keyVertical + orientation.right * keyHorizontal).normalized;
         if (baseInputDir != Vector3.zero)

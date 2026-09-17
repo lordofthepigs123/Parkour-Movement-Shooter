@@ -213,7 +213,7 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             pc.fwdLocked = true;
         }
         //mode to standUp
-        else if (standingUp && cm.grounded)
+        else if (standingUp && cm.Grounded)
         {
             CurrentStateKey = EMovementState.standingup;
             // lerp mods from prone to walk
@@ -222,7 +222,7 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             moveSpeed = proneSpeed * tempComp + defaultMovSpeed * standUpRatio;
             pc.fwdLocked = true;
         }
-        else if (ih.heldX && cm.grounded)
+        else if (ih.heldX && cm.Grounded)
         {
             //Mode to prone
             CurrentStateKey = EMovementState.prone;
@@ -240,7 +240,7 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             pc.fwdLocked = false;
         }
         //Mode to running
-        else if (cm.grounded && !exitingSlope)
+        else if (cm.Grounded && !exitingSlope)
         {
             CurrentStateKey = EMovementState.walking;
             rb.linearDamping = groundDrag;

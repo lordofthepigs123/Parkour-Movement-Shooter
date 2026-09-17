@@ -78,7 +78,7 @@ public class Wedge : MonoBehaviour
             if (ih.ikeySPACE)
                 StartWallDash();
 
-            if (cm.grounded)
+            if (cm.Grounded)
                 ExitHold();
 
             Vector3 OriginPos = new Vector3(rb.position.x, rb.position.y + 1.5f, rb.position.z);
@@ -152,7 +152,7 @@ public class Wedge : MonoBehaviour
                     wr.exitWallTimer = wr.exitWallTime;
                 }
             }
-            else if (Physics.Raycast(cam.transform.position, cam.transform.forward, out Hit, maxWedgeDistance + 0.1f, wallLayer) && !cm.grounded)
+            else if (Physics.Raycast(cam.transform.position, cam.transform.forward, out Hit, maxWedgeDistance + 0.1f, wallLayer) && !cm.Grounded)
                 GroundBoost();
             else
                 raycasting = false;
@@ -239,7 +239,7 @@ public class Wedge : MonoBehaviour
         StopAllCoroutines();
         rb.useGravity = true;
         sm.dashing = false;
-        if (!cm.touchingWall && !wr.proximWall) // remove some velocity at end of dash unless tranistioned
+        if (!cm.TouchingWall && !wr.proximWall) // remove some velocity at end of dash unless tranistioned
             rb.linearVelocity = rb.linearVelocity * removeVelEndDash;
     }
 

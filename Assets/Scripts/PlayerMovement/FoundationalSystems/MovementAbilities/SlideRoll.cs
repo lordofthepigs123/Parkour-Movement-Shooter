@@ -33,7 +33,6 @@ public class SlideRoll : PhysicsBody
     [SerializeField] ComboCounter cc;
     private PlayerStateMachine sm;
     private PlayerCam pc;
-    private PlayerColliderManager cm;
     private PlayerMovement pm;
     private WallRunning wr;
 
@@ -68,7 +67,7 @@ public class SlideRoll : PhysicsBody
     {
 
         //checking if on surface
-        if (cm.grounded || cm.touchingWall)
+        if (cm.Grounded || cm.TouchingWall)
         {
             detachTimer = 0;
             canSlideRoll = true;
@@ -117,7 +116,7 @@ public class SlideRoll : PhysicsBody
         if (state == SRState.rolling)
         {
 
-            if (!cm.grounded && !cm.touchingWall)//check if in air
+            if (!cm.Grounded && !cm.TouchingWall)//check if in air
             {
                 sm.rolling = false;
                 state = SRState.idle;
@@ -139,7 +138,7 @@ public class SlideRoll : PhysicsBody
         }
         if (state == SRState.sliding)
         {
-            if (wr.proximWall && !cm.grounded && ih.ikeySPACE && !ih.activatedSPACE)//slide wall jump
+            if (wr.proximWall && !cm.Grounded && ih.ikeySPACE && !ih.activatedSPACE)//slide wall jump
             {
                 ih.activatedSPACE = true;
                 wr.wallJump();

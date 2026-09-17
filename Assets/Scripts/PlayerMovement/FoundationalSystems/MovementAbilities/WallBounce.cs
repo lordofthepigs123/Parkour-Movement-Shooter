@@ -98,7 +98,7 @@ public class WallBounce : MonoBehaviour
             exitingBounce = false;
 
 
-        if (ih.ikeySPACE && !cm.grounded && !exitingBounce && wr.bounce && hasCollided)
+        if (ih.ikeySPACE && !cm.Grounded && !exitingBounce && wr.bounce && hasCollided)
         {
             //Activate wallBounce
             if (Physics.Raycast(transform.position, contactDir, out wallHit, 1.5f))

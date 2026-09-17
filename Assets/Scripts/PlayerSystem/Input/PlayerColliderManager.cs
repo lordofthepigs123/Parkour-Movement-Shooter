@@ -1,6 +1,4 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class PlayerColliderManager : MonoBehaviour
@@ -9,17 +7,19 @@ public class PlayerColliderManager : MonoBehaviour
     public LayerMask whatIsGround;
     [SerializeField] float groundCheckDis;
     [SerializeField] public float insideCheckDis;
-    public bool grounded;
-    public bool touchingWall;
-    public bool touchingGround;
-    [HideInInspector] public Vector3 wallNormal;
-    [HideInInspector] public Vector3 tangentWall;
-    [HideInInspector] public Vector3 upWall;
-    [HideInInspector] public Vector3 colImpulse;
-    [HideInInspector] public Vector3 lowesPoint;
-    public Collider activeCol; //holds collider object reference
-    public float ActiveHeight;
-    public float ActiveRadius;
+    public bool Grounded {get; private set;}
+    public bool TouchingWall {get; private set;}
+    public bool TouchingGround {get; private set;}
+    public bool MultiContact {get; private set;}
+    [HideInInspector] public Vector3 wallNormal {get; private set;}
+    [HideInInspector] public Vector3 tangentWall {get; private set;}
+    [HideInInspector] public Vector3 upWall {get; private set;}
+    [HideInInspector] public Vector3 colImpulse {get; private set;}
+    [HideInInspector] public Vector3 colTorque {get; private set;}
+    [HideInInspector] public Vector3 lowesPoint {get; private set;}
+    public Collider activeCol {get; private set;} //holds collider object reference
+    public float ActiveHeight {get; private set;}
+    public float ActiveRadius {get; private set;}
     [SerializeField] private int numCols = 0;
     private Vector3 totalNormal;
     private Vector3 wallPoint;
@@ -28,9 +28,10 @@ public class PlayerColliderManager : MonoBehaviour
     [Header("Components")]
     static private CapsuleCollider ColM;
     static private SphereCollider ColS;
+    private Rigidbody rb;
     private Collider[] colliders;//player cols
-    [HideInInspector] public Collider wallCollider;//wall col
-    public ActiveCol state;
+    [HideInInspector] public Collider wallCollider {get; private set;}//wall col
+    public ActiveCol state {get; private set;}
     public enum ActiveCol
     {
         Capsule,
@@ -40,6 +41,7 @@ public class PlayerColliderManager : MonoBehaviour
     {
         ColM = GetComponent<CapsuleCollider>();
         ColS = GetComponent<SphereCollider>();
+        rb = GetComponent<Rigidbody>();
         Collider[] temp = { ColM, ColS };
         colliders = temp;
 
@@ -54,10 +56,10 @@ public class PlayerColliderManager : MonoBehaviour
         wallPoint = Vector3.positiveInfinity;
         //ground raycast
         //Debug.DrawRay(RotAdjustPosition(), Vector3.down * groundCheckDis, Color.blue,1);
-        if (Physics.Raycast(RotAdjustPosition(), Vector3.down, groundCheckDis, whatIsGround) || touchingGround)
-            grounded = true;
+        if (Physics.Raycast(RotAdjustPosition(), Vector3.down, groundCheckDis, whatIsGround) || TouchingGround)
+            Grounded = true;
         else
-            grounded = false;
+            Grounded = false;
     }
 
     public void changeCol(ActiveCol targetCol) //change the current targeted colider
@@ -105,15 +107,19 @@ public class PlayerColliderManager : MonoBehaviour
     private void OnCollisionEnter(Collision collision)
     {
         colImpulse = collision.impulse;
-        Invoke("resetImpulse",0.0001f);
+        colTorque = CalcColTorque(colImpulse, collision.contacts[0].point);
+        StartCoroutine(nextFrameReset());
+        
         //Debug.DrawRay(transform.position, colImpulse, Color.blue, 1);
         if ((whatIsGround.value & (1 << collision.gameObject.layer)) != 0)
         {
             if (numCols < 0)
                 numCols = 0;
             numCols++;
+            if (numCols > 1)
+                MultiContact = true;
 
-            touchingWall = true;
+            TouchingWall = true;
             //Debug.Log("enter Col");
         }
     }
@@ -124,7 +130,7 @@ public class PlayerColliderManager : MonoBehaviour
         {
             if (colObjectPointer <= 0)
             {
-                touchingGround = false;
+                TouchingGround = false;
             }
             colObjectPointer ++;
 
@@ -132,7 +138,7 @@ public class PlayerColliderManager : MonoBehaviour
             {
                 if (Vector3.Angle(Vector3.up, contact.normal) < 30)
                 {
-                    touchingGround = true;
+                    TouchingGround = true;
                 }
                 totalNormal += contact.normal;// average wallNormal # possible trigger distance weighting
                 
@@ -154,9 +160,12 @@ public class PlayerColliderManager : MonoBehaviour
     //Stop Collision
     private void OnCollisionExit(Collision collision)
     {
-        if (touchingWall && (whatIsGround.value & (1 << collision.gameObject.layer)) != 0)
+        if (TouchingWall && (whatIsGround.value & (1 << collision.gameObject.layer)) != 0)
         {
             numCols--;
+
+            if (numCols <= 1)
+                MultiContact = false;
 
             if (numCols <= 0)
             {
@@ -168,13 +177,27 @@ public class PlayerColliderManager : MonoBehaviour
     
     private void resetVars()
     { 
-        touchingGround = false;
-        touchingWall = false;
+        TouchingGround = false;
+        TouchingWall = false;
+    }
+
+    private IEnumerator nextFrameReset()
+    {
+        yield return new WaitForFixedUpdate();
+        yield return new WaitForFixedUpdate();
+        resetImpulse();
     }
 
     private void resetImpulse()
     { 
         colImpulse = Vector3.zero;
+        colTorque = Vector3.zero;
+    }
+    private Vector3 CalcColTorque(Vector3 impulse, Vector3 point)
+    {
+        Vector3 arm = point - rb.worldCenterOfMass; 
+        Vector3 torque = Vector3.Cross(arm, impulse / Time.fixedDeltaTime);
+        return torque;
     }
 
     private void wallVars()

@@ -72,7 +72,7 @@ public class LedgeDraw : MonoBehaviour
         if (!canBoost)//cooldown
             return;
 
-        if (!cm.touchingWall || ih.keySHIFT || cm.grounded || rb.linearVelocity.y < -0.2f)
+        if (!cm.TouchingWall || ih.keySHIFT || cm.Grounded || rb.linearVelocity.y < -0.2f)
             return;
 
         Debug.DrawRay(transform.position, -cm.wallNormal * FwdRange, Color.yellowNice);

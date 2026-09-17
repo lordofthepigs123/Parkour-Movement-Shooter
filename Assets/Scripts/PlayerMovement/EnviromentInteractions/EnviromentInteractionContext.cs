@@ -15,6 +15,7 @@ public class EnviromentInteractionContext
     private Dictionary<EBodySide, TwoBoneIKConstraint> _armIkConstraint = new Dictionary<EBodySide, TwoBoneIKConstraint>();
     private Dictionary<EBodySide, Transform> _legTransform = new Dictionary<EBodySide, Transform>();    
     private Dictionary<EBodySide, Transform> _legTargetTransform = new Dictionary<EBodySide, Transform>();
+    private Dictionary<EBodySide, Transform> _footTransform = new Dictionary<EBodySide, Transform>();
     private Dictionary<EBodySide, Transform> _armTargetTransform = new Dictionary<EBodySide, Transform>();
     private MultiPositionConstraint _hipsConstraint;
     private EnviromentInteractionStateMachine _eism;
@@ -29,8 +30,11 @@ public class EnviromentInteractionContext
     private AnimationCurve _strideVelToDisCurve;
     private AnimationCurve _footLiftCurve;
     private float _maxVelocityMod;
-    private float _strideDisFallVel;
     private float _maxStepDownDis;
+    private float _wallRayLower;
+    private float _wallRayVelMult;
+    private float _transRatioMod;
+    private float _wallStrideRatioMod;
     private float _placeOffsetDis;
     private float _resetDur;
     private float _resetDurMod;
@@ -55,6 +59,7 @@ public class EnviromentInteractionContext
     private float _maxAngleChange;
     private float _breakMult;
     private float _rayNormalFac;
+    private float _rayNWallFac;
     private float _slopeLowerMax;
     private float _footLength;
     private FootDetectManager _fd;
@@ -67,7 +72,6 @@ public class EnviromentInteractionContext
     private float _airTipMaxRepelDis;
     private float _airTipRepelMult;
     private float _posLerpSpeedMod;
-    private float _airFootAngleMult;
     private float _maxHipFlexVert;
     private float _maxHipFlexOff;
     private float _hipFlexMod;
@@ -78,12 +82,12 @@ public class EnviromentInteractionContext
     //constructor
     public EnviromentInteractionContext(EnviromentInteractionStateMachine eism, MultiPositionConstraint hipsConstraint, TwoBoneIKConstraint leftLegIkConstraint, TwoBoneIKConstraint rightLegIkConstraint, TwoBoneIKConstraint leftArmIkConstraint, TwoBoneIKConstraint rightArmIkConstraint, Transform fwdAirSearchReference, Transform bwdAirSearchReference, Rigidbody rb,
     Collider rootCollider, Transform rootTransform, MainRagdollHandeler mr, LayerMask groundLayer, AnimationCurve strideBACCurve, AnimationCurve strideFWDCurve,
-    AnimationCurve strideVelToDisCurve, AnimationCurve footLiftCurve, float maxVelocityMod, float strideDisFallVel, float maxStepDownDis, float placeOffsetDis,
-    float resetDur, float resetDurMod, float ikEnterDur, float ikExitDur, float minCompleteRatio, AnimationCurve strideCurve, 
+    AnimationCurve strideVelToDisCurve, AnimationCurve footLiftCurve, float maxVelocityMod, float maxStepDownDis, float wallRayLower, float wallRayVelMult, 
+    float transRatioMod, float wallStrideRatioMod, float placeOffsetDis, float resetDur, float resetDurMod, float ikEnterDur, float ikExitDur, float minCompleteRatio, AnimationCurve strideCurve, 
     AnimationCurve footRotCurve, AnimationCurve strideHeightCurve, float minCenterDisplacement, float maxReverseSpeed, float speedLimiterThreshold, float stepDirThresholdBuf,
     float smoothNormalMult, AnimationCurve hipDisToHeight, float hipBounceSmooth, float hipPosSmooth, float hipLerpSmooth, float strechGive, float backRunDivisor, float maxAngleChange, float breakMult, 
-    float rayNormalFac, float slopeLowerMax, float footLength, FootDetectManager fd, AnimationCurve airPosLerpCurve, AnimationCurve airDisLegExtendCurve, float timeCap, float airRotLerpMult, float airHipMaxRepelDis, 
-    float airHipRepelMult, float airTipMaxRepelDis, float airTipRepelMult, float posLerpSpeedMod, float airFootAngleMult, float maxHipFlexVert, float maxHipFlexOff, float hipFlexMod, RangedHandler rh, MeleeHandler mh)
+    float rayNormalFac, float rayNWallFac, float slopeLowerMax, float footLength, FootDetectManager fd, AnimationCurve airPosLerpCurve, AnimationCurve airDisLegExtendCurve, float timeCap, float airRotLerpMult, float airHipMaxRepelDis, 
+    float airHipRepelMult, float airTipMaxRepelDis, float airTipRepelMult, float posLerpSpeedMod, float maxHipFlexVert, float maxHipFlexOff, float hipFlexMod, RangedHandler rh, MeleeHandler mh)
     {
         _eism = eism;
         _rb = rb;
@@ -96,8 +100,11 @@ public class EnviromentInteractionContext
         _strideVelToDisCurve = strideVelToDisCurve;
         _footLiftCurve = footLiftCurve;
         _maxVelocityMod = maxVelocityMod;
-        _strideDisFallVel = 1 + 2 / strideDisFallVel;
         _maxStepDownDis = maxStepDownDis;
+        _wallRayLower = wallRayLower;
+        _wallRayVelMult = wallRayVelMult;
+        _transRatioMod = transRatioMod;
+        _wallStrideRatioMod = wallStrideRatioMod;
         _placeOffsetDis = placeOffsetDis;
         _resetDur = resetDur;
         _resetDurMod = resetDurMod;
@@ -121,6 +128,7 @@ public class EnviromentInteractionContext
         _maxAngleChange = maxAngleChange;
         _breakMult = breakMult;
         _rayNormalFac = rayNormalFac;
+        _rayNWallFac = rayNWallFac;
         _slopeLowerMax = slopeLowerMax;
         _footLength = footLength;
         _fd = fd;
@@ -133,7 +141,6 @@ public class EnviromentInteractionContext
         _airTipMaxRepelDis = airTipMaxRepelDis;
         _airTipRepelMult = airTipRepelMult;
         _posLerpSpeedMod = posLerpSpeedMod;
-        _airFootAngleMult = airFootAngleMult;
         _maxHipFlexVert = maxHipFlexVert;
         _maxHipFlexOff = maxHipFlexOff;
         _hipFlexMod = hipFlexMod;
@@ -154,6 +161,8 @@ public class EnviromentInteractionContext
         _legTransform.Add(EBodySide.RIGHT, rightLegIkConstraint.data.root.transform);
         _legTargetTransform.Add(EBodySide.LEFT, leftLegIkConstraint.data.target.transform);
         _legTargetTransform.Add(EBodySide.RIGHT, rightLegIkConstraint.data.target.transform);
+        _footTransform.Add(EBodySide.LEFT, leftLegIkConstraint.data.tip.transform);
+        _footTransform.Add(EBodySide.RIGHT, rightLegIkConstraint.data.tip.transform);
 
         OppositeInvalidState.Add(EBodySide.LEFT, false);
         OppositeInvalidState.Add(EBodySide.RIGHT, false);
@@ -161,12 +170,17 @@ public class EnviromentInteractionContext
         StepNormal.Add(EBodySide.RIGHT, Vector3.zero);
         StaticNormal.Add(EBodySide.LEFT, Vector3.zero);
         StaticNormal.Add(EBodySide.RIGHT, Vector3.zero);
+        StrideNormal.Add(EBodySide.LEFT, Vector3.zero);
+        StrideNormal.Add(EBodySide.RIGHT, Vector3.zero);
 
         _fwdAirSearchReference = fwdAirSearchReference;
         _bwdAirSearchReference = bwdAirSearchReference;
 
         LocalDesiStore.Add(EBodySide.LEFT, Vector3.zero);
         LocalDesiStore.Add(EBodySide.RIGHT, Vector3.zero);
+
+        WallDistanceNormal.Add(EBodySide.LEFT, Vector3.zero);
+        WallDistanceNormal.Add(EBodySide.RIGHT, Vector3.zero);
         
         //TrackPoint.Add(EBodySide.LEFT, () => Fd.Left_trackPoint);
         //TrackPoint.Add(EBodySide.RIGHT, () => Fd.Right_trackPoint);
@@ -185,6 +199,7 @@ public class EnviromentInteractionContext
     public Dictionary<EBodySide, TwoBoneIKConstraint> ArmIkConstraint => _armIkConstraint;
     public Dictionary<EBodySide, Transform> LegTransform => _legTransform;//hip
     public Dictionary<EBodySide, Transform> LegTargetTransform => _legTargetTransform;
+    public Dictionary<EBodySide, Transform> FootTransform => _footTransform;
     public Dictionary<EBodySide, Transform> ArmTargetTransform => _armTargetTransform;
     //public Dictionary<EBodySide, Func<Vector3>> TrackPoint = new Dictionary<EBodySide, Func<Vector3>>();
     public MultiPositionConstraint HipsConstraint => _hipsConstraint;
@@ -203,8 +218,11 @@ public class EnviromentInteractionContext
     public AnimationCurve StrideVelToDisCurve => _strideVelToDisCurve;
     public AnimationCurve FootLiftCurve => _footLiftCurve;
     public float MaxVelocityMod => _maxVelocityMod;
-    public float StrideDisFallVel => _strideDisFallVel;
     public float MaxStepDownDis => _maxStepDownDis;
+    public float WallRayLower => _wallRayLower;
+    public float WallRayVelMult => _wallRayVelMult;
+    public float TransRatioMod => _transRatioMod;
+    public float WallStrideRatioMod => _wallStrideRatioMod;
     public float PlaceOffsetDis => _placeOffsetDis;
     public float ResetDur => _resetDur;
     public float ResetDurMod => _resetDurMod;
@@ -228,6 +246,7 @@ public class EnviromentInteractionContext
     public float MaxAngleChange => _maxAngleChange;
     public float BreakMult => _breakMult;
     public float RayNormalFac => _rayNormalFac;
+    public float RayNWallFac => _rayNWallFac;
     public float SlopeLowerMax => _slopeLowerMax;
     public float FootLength => _footLength;
     public FootDetectManager Fd => _fd;
@@ -244,7 +263,6 @@ public class EnviromentInteractionContext
     public float AirTipMaxRepelDis => _airTipMaxRepelDis;
     public float AirTipRepelMult => _airTipRepelMult;
     public float PosLerpSpeedMod => _posLerpSpeedMod;
-    public float AirFootAngleMult => _airFootAngleMult;
     public float MaxHipFlexVert => _maxHipFlexVert;
     public float MaxHipFlexOff => _maxHipFlexOff;
     public float HipFlexMod => _hipFlexMod;
@@ -255,7 +273,9 @@ public class EnviromentInteractionContext
     public Dictionary<EBodySide, bool> OppositeInvalidState = new Dictionary<EBodySide, bool>();
     public Dictionary<EBodySide, Vector3> StepNormal = new Dictionary<EBodySide, Vector3>(); // active normal of predicted step pos
     public Dictionary<EBodySide, Vector3> StaticNormal = new Dictionary<EBodySide, Vector3>(); // non zero when foot is locked on ground
+    public Dictionary<EBodySide, Vector3> StrideNormal = new Dictionary<EBodySide, Vector3>(); // active normal of ray normal under foot
     public Dictionary<EBodySide, Vector3> LocalDesiStore = new Dictionary<EBodySide, Vector3>();
+    public Dictionary<EBodySide, Vector3> WallDistanceNormal = new Dictionary<EBodySide, Vector3>();
     public enum EStepDir {FORWARD, BACKWARD}
     public Vector3 InstantPlayerNormal {get; private set;}
     public Vector3 SmoothPlayerNormal {get; private set;}
@@ -305,16 +325,17 @@ public class EnviromentInteractionContext
         SmoothPlayerNormal = Vector3.zero;
     }
 
-    public Vector3 SFlatVelocity()
+    public Vector3 StrFlatVelocity()
     {
-        if (SmoothPlayerNormal.magnitude > 0)
-            return Vector3.ProjectOnPlane(Rb.linearVelocity, SmoothPlayerNormal);
+        Vector3 netNormal = StrideNormal[EBodySide.LEFT] + StrideNormal[EBodySide.RIGHT];
+        if (netNormal.magnitude > 0)
+            return Vector3.ProjectOnPlane(Rb.linearVelocity, netNormal);
         return Rb.linearVelocity;
     }
 
     public void CalculateStride()
     {
-        SpeedStrideRatio = Mathf.Clamp(SFlatVelocity().magnitude / MaxVelocityMod, 0, 1);
+        SpeedStrideRatio = Mathf.Clamp(StrFlatVelocity().magnitude / MaxVelocityMod, 0, 1);
         //as speed increases overall stride length increase
         //but frontal(infront of player) stride decreases
         FrontalStride = StrideFWDCurve.Evaluate(SpeedStrideRatio);
@@ -327,5 +348,24 @@ public class EnviromentInteractionContext
     public void SaveLastRootDir()
     {
         LastRootDir = RootTransform.forward;
+    }
+
+    public void UpdateWallDistanceNormal()
+    {
+        Vector3 wdn_l = WallDistanceNormal[EBodySide.LEFT];
+        Vector3 wdn_r = WallDistanceNormal[EBodySide.RIGHT];
+        Vector3 sum;
+        
+        if (wdn_l.magnitude == 0)
+            sum = wdn_r;
+        else if (wdn_r.magnitude == 0)
+            sum = wdn_l;
+        else
+            sum = (wdn_l + wdn_r) / 2;
+        Mr.WallDistanceNormal = sum; // seter
+
+        //Update
+        WallDistanceNormal[EBodySide.LEFT] = Vector3.zero;
+        WallDistanceNormal[EBodySide.RIGHT] = Vector3.zero;
     }
 }
