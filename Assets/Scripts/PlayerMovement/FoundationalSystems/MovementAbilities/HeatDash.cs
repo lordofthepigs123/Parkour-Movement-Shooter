@@ -102,9 +102,12 @@ public class HeatDash : MonoBehaviour
     private void dashMovement()
     {
         //calculate energy usage
-        Vector3 tempVel = Vector3.ProjectOnPlane(rb.linearVelocity, setInputDir);
-        Vector3 boostForce = -tempVel * (1 - dashTimer / dashTime); // increase adjust force as reach end of dash
+        Vector3 tempVel = -Vector3.ProjectOnPlane(rb.linearVelocity, setInputDir);
+        if (tempVel.y < 0)
+            tempVel.y = 0;
+        Vector3 boostForce = tempVel * (1 - dashTimer / dashTime); // increase adjust force as reach end of dash
         rb.AddForce(boostForce, ForceMode.Force);
+        Debug.DrawRay(transform.position,boostForce,Color.orange,2);
     }
 
     private void exitDash()

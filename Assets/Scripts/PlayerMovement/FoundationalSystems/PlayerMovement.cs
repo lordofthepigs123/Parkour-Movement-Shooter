@@ -58,7 +58,7 @@ public class PlayerMovement : MonoBehaviour
     private void Update()
     {
         //koyote time
-        if (exitTimer > 0 || !cm.TouchingWall)
+        if (exitTimer > 0 || !cm.TouchingSurface)
             exitTimer -= Time.deltaTime;
         else
         {
@@ -108,8 +108,8 @@ public class PlayerMovement : MonoBehaviour
     private void MovePlayer()
     {
         moveDirection = ih.baseInputDir;
-        if (cm.TouchingWall)
-            moveDirection = ih.planeInputDir(cm.wallNormal, false);
+        if (cm.TouchingSurface)
+            moveDirection = ih.PlaneTwistDir(cm.wallNormal, ih.baseInputDir);
 
         if (OnSlope() && !sm.exitingSlope)
         {
@@ -132,13 +132,17 @@ public class PlayerMovement : MonoBehaviour
         }
         if (sm.wallRunningUp || sm.wallRunningDown)
         {
+            //quick strafe/adjust movement side ways when wall run up/down
             rb.AddForce(Vector3.Project(moveDirection, cm.tangentWall) * moveSpeed * ps.SPD.Value / 11, ForceMode.Force);
             return;
         }
 
+        if (sm.wallRunning || sm.wallResistDown) return; // important fail safe
+
         if (cm.Grounded)
         {
             rb.AddForce(moveDirection * moveSpeed * ps.SPD.Value / 11, ForceMode.Force);
+            //Debug.Log("r " + moveDirection * moveSpeed * ps.SPD.Value / 11);
             return;
         }
     }
@@ -163,7 +167,8 @@ public class PlayerMovement : MonoBehaviour
             push = maxAngBoost * (1 - Mathf.Pow((float)System.Math.E, -push / maxAngBoost)); // slow as aproach max
             netforce += cm.wallNormal * push;
         }
-        rb.AddForce(netforce, ForceMode.Impulse);
+        if (!float.IsNaN(netforce.x))
+            rb.AddForce(netforce, ForceMode.Impulse);
     }
 
     private void ResetJump()

@@ -67,7 +67,7 @@ public class SlideRoll : PhysicsBody
     {
 
         //checking if on surface
-        if (cm.Grounded || cm.TouchingWall)
+        if (cm.Grounded || cm.TouchingSurface)
         {
             detachTimer = 0;
             canSlideRoll = true;
@@ -116,12 +116,12 @@ public class SlideRoll : PhysicsBody
         if (state == SRState.rolling)
         {
 
-            if (!cm.Grounded && !cm.TouchingWall)//check if in air
+            if (!cm.Grounded && !cm.TouchingSurface)//check if in air
             {
                 sm.rolling = false;
                 state = SRState.idle;
                 //stop crouch
-                cm.changeCol(PlayerColliderManager.ActiveCol.Capsule);
+                cm.ChangeCol(PlayerColliderManager.ActiveCol.Capsule);
                 //playerBody.localScale = new Vector3(playerBody.localScale.x, sm.startYScale, playerBody.localScale.z);
 
                 ff.enterFreeFall();
@@ -141,7 +141,7 @@ public class SlideRoll : PhysicsBody
             if (wr.proximWall && !cm.Grounded && ih.ikeySPACE && !ih.activatedSPACE)//slide wall jump
             {
                 ih.activatedSPACE = true;
-                wr.wallJump();
+                wr.WallJump();
             }
 
             if (!ih.heldSHIFT || !canSlideRoll)
@@ -166,13 +166,13 @@ public class SlideRoll : PhysicsBody
     //add HUD invincibility indicator for all rolls
     public void StartRoll(float ratio)
     {
-        cm.changeCol(PlayerColliderManager.ActiveCol.Sphere);//shrink
+        cm.ChangeCol(PlayerColliderManager.ActiveCol.Sphere);//shrink
         sm.rolling = true;
         ih.activatedSHIFT = true;
         state = SRState.rolling;
 
         ratio = Mathf.Clamp(ratio,0,1);//how much already complete#
-        moveDirection = ih.planeInputDir(cm.wallNormal, false);//set direction
+        moveDirection = ih.PlaneTwistDir(cm.wallNormal, ih.baseInputDir);//set direction
         spin_Axis = Quaternion.AngleAxis(90, cm.wallNormal) * moveDirection.normalized;
         //Debug.DrawRay(transform.position, moveDirection * 5, Color.red, 1);
         //calculate time
@@ -209,7 +209,7 @@ public class SlideRoll : PhysicsBody
         }
         else
         {
-            cm.changeCol(PlayerColliderManager.ActiveCol.Capsule);
+            cm.ChangeCol(PlayerColliderManager.ActiveCol.Capsule);
 
             exitTimer = exitTimeBase;
             //rb.angularVelocity = Vector3.zero;
@@ -224,8 +224,8 @@ public class SlideRoll : PhysicsBody
 
         rb.angularVelocity *= 0.2f;
         rb.linearVelocity *= 1.2f;//speed boost
-        moveDirection = ih.planeInputDir(cm.wallNormal, false);//save direction
-        cm.changeCol(PlayerColliderManager.ActiveCol.Sphere);//shrink
+        moveDirection = ih.PlaneTwistDir(cm.wallNormal, ih.baseInputDir);//save direction
+        cm.ChangeCol(PlayerColliderManager.ActiveCol.Sphere);//shrink
         state = SRState.sliding;
         sm.sliding = true;
         ih.activatedSHIFT = true;
@@ -287,7 +287,7 @@ public class SlideRoll : PhysicsBody
 
     private void StopSliding()
     {
-        cm.changeCol(PlayerColliderManager.ActiveCol.Capsule);
+        cm.ChangeCol(PlayerColliderManager.ActiveCol.Capsule);
         sm.sliding = false;
         exitTimer = exitTimeBase;
         state = SRState.exiting;

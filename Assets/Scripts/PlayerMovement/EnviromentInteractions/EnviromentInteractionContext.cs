@@ -29,6 +29,7 @@ public class EnviromentInteractionContext
     private AnimationCurve _strideFWDCurve;
     private AnimationCurve _strideVelToDisCurve;
     private AnimationCurve _footLiftCurve;
+    private AnimationCurve _translateAdjCurve;
     private float _maxVelocityMod;
     private float _maxStepDownDis;
     private float _wallRayLower;
@@ -82,7 +83,7 @@ public class EnviromentInteractionContext
     //constructor
     public EnviromentInteractionContext(EnviromentInteractionStateMachine eism, MultiPositionConstraint hipsConstraint, TwoBoneIKConstraint leftLegIkConstraint, TwoBoneIKConstraint rightLegIkConstraint, TwoBoneIKConstraint leftArmIkConstraint, TwoBoneIKConstraint rightArmIkConstraint, Transform fwdAirSearchReference, Transform bwdAirSearchReference, Rigidbody rb,
     Collider rootCollider, Transform rootTransform, MainRagdollHandeler mr, LayerMask groundLayer, AnimationCurve strideBACCurve, AnimationCurve strideFWDCurve,
-    AnimationCurve strideVelToDisCurve, AnimationCurve footLiftCurve, float maxVelocityMod, float maxStepDownDis, float wallRayLower, float wallRayVelMult, 
+    AnimationCurve strideVelToDisCurve, AnimationCurve footLiftCurve, AnimationCurve translateAdjCurve, float maxVelocityMod, float maxStepDownDis, float wallRayLower, float wallRayVelMult, 
     float transRatioMod, float wallStrideRatioMod, float placeOffsetDis, float resetDur, float resetDurMod, float ikEnterDur, float ikExitDur, float minCompleteRatio, AnimationCurve strideCurve, 
     AnimationCurve footRotCurve, AnimationCurve strideHeightCurve, float minCenterDisplacement, float maxReverseSpeed, float speedLimiterThreshold, float stepDirThresholdBuf,
     float smoothNormalMult, AnimationCurve hipDisToHeight, float hipBounceSmooth, float hipPosSmooth, float hipLerpSmooth, float strechGive, float backRunDivisor, float maxAngleChange, float breakMult, 
@@ -99,6 +100,7 @@ public class EnviromentInteractionContext
         _strideFWDCurve = strideFWDCurve;
         _strideVelToDisCurve = strideVelToDisCurve;
         _footLiftCurve = footLiftCurve;
+        _translateAdjCurve = translateAdjCurve;
         _maxVelocityMod = maxVelocityMod;
         _maxStepDownDis = maxStepDownDis;
         _wallRayLower = wallRayLower;
@@ -217,6 +219,7 @@ public class EnviromentInteractionContext
     public AnimationCurve StrideFWDCurve => _strideFWDCurve;
     public AnimationCurve StrideVelToDisCurve => _strideVelToDisCurve;
     public AnimationCurve FootLiftCurve => _footLiftCurve;
+    public AnimationCurve TranslateAdjCurve => _translateAdjCurve;
     public float MaxVelocityMod => _maxVelocityMod;
     public float MaxStepDownDis => _maxStepDownDis;
     public float WallRayLower => _wallRayLower;
@@ -287,6 +290,7 @@ public class EnviromentInteractionContext
     public float BackStride {get; private set;}
     public float ToMoveDisStride {get; private set;}
     public float FootLiftMult {get; private set;}
+    public float TranslateMult {get; private set;}
     public Vector3 LastRootDir {get; private set;}
     public EStepDir LastStepDir;
     public EBodySide LastStepSide;
@@ -343,6 +347,7 @@ public class EnviromentInteractionContext
         BackStride = StrideBACCurve.Evaluate(SpeedStrideRatio);
         ToMoveDisStride = StrideVelToDisCurve.Evaluate(SpeedStrideRatio);
         FootLiftMult = FootLiftCurve.Evaluate(SpeedStrideRatio);
+        TranslateMult = TranslateAdjCurve.Evaluate(SpeedStrideRatio);
     }
 
     public void SaveLastRootDir()

@@ -66,7 +66,7 @@ public class RailDetectHandler : MonoBehaviour
         if (ColliderList.Count <= 0)
         { 
             if (!pg.aboveRail)
-                cm.enableCol(true, pg.currentRailCol);//enable collisions between player and rail
+                cm.EnableCol(true, pg.currentRailCol);//enable collisions between player and rail
             pg.currentRailScript = null;
             pg.currentRailCol = null;
             pg.inProximity = false;

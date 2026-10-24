@@ -9,12 +9,12 @@ public class MoveCamera : MonoBehaviour
     [HideInInspector] public bool rolling;
 
     [Header("Components")]
-    public Transform headBone;
+    public Transform headPos;
 
     void Update()
     {
-        Vector3 desiPos= headBone.position;
-        desiPos += -headBone.forward * cameraUpDis + headBone.up * cameraForwardDis;
+        Vector3 desiPos = headPos.position;
+        desiPos += headPos.up * cameraUpDis + headPos.forward * cameraForwardDis;
         transform.position = desiPos;
     }
 }

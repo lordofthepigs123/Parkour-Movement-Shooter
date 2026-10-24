@@ -104,7 +104,7 @@ public class FreeFall : PhysicsBody
 
     private void StateMachine()
     {
-        bool otherMode = (cm.Grounded || sm.rolling || sm.sliding || pg.lockedWithRail || sm.wallRunning || cm.TouchingWall);
+        bool otherMode = (cm.Grounded || sm.rolling || sm.sliding || pg.lockedWithRail || sm.wallRunning || cm.TouchingSurface);
 
         if (state == FallState.idle)
         {

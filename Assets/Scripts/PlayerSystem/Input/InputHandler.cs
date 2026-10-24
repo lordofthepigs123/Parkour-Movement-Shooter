@@ -383,11 +383,9 @@ public class InputHandler : MonoBehaviour
         }
     }
     
-    public Vector3 planeInputDir(Vector3 normal, bool last) // possibly allow lastInputDir#
+    public Vector3 PlaneTwistDir(Vector3 normal, Vector3 input)
     {
         Quaternion fromTo = Quaternion.FromToRotation(Vector3.up, normal);
-        if (last)
-            return fromTo * lastInputDir;
-        return fromTo * baseInputDir;
+        return fromTo * input;
     }
 }

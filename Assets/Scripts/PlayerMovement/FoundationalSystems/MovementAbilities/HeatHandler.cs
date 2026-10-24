@@ -39,7 +39,7 @@ public class HeatHandler : MonoBehaviour
     {
         energyKenetic = 0.5f * rb.mass * rb.linearVelocity.sqrMagnitude * heatOverallMult;// Ek = 0.5mv²
 
-        if (cm.TouchingWall || pg.aboveRail) // if touching wall but not new contact calc friction
+        if (cm.TouchingSurface || pg.aboveRail) // if touching surface but not new contact calc friction
             friction();
         airConvection();
         heat = Mathf.Clamp(heat, 0, 100);

@@ -123,16 +123,15 @@ public class LegContext
         return projectDis.magnitude;
     }
     
-    /*
-    public Vector3 TranslateAdjustOnNormal(Vector3 point)
+    public Vector3 TranslateAdjustOnNormal(Vector3 point, float mult) // mult 0 - 1
     {
+        if (mult <= 0.01f) return point;
         // translate foot tip pos to equivalent point on floor that simulates realistic gravitational stabilize on slopes
         Vector3 rootToground = RootToGround();
         float targetMag = Mathf.Cos(Vector3.Angle(rootToground, -ThisLegNormal) * Mathf.Deg2Rad) * rootToground.magnitude; // a = cos() * h
         Vector3 hitToTarget = -targetMag * ThisLegNormal - rootToground; // calc translation along ground plane
-        return point + hitToTarget; // apply translation
+        return point + hitToTarget * mult; // apply translation
     }
-    */
 
     public void RotationAdjust()
     {

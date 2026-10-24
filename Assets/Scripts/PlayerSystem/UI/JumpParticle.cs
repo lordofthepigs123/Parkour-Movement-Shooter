@@ -21,8 +21,13 @@ public class JumpParticle : MonoBehaviour
     private void particleStart()
     {
         //do particle change
-        trans.DOScale(trans.localScale * growSize, lifeTime);
-        trans.DOMove(transform.position + Vector3.up * travelDisBase * travelDis,lifeTime);
+        Vector3 fScale = trans.localScale * growSize;
+        if (!float.IsNaN(fScale.x))
+            trans.DOScale(fScale, lifeTime);
+            
+        Vector3 fPos = transform.position + Vector3.up * travelDisBase * travelDis;
+        if (!float.IsNaN(fPos.x))
+            trans.DOMove(fPos, lifeTime);
 
         DOTween.To(() => image.color, x => image.color = x, new Color(image.color.r, image.color.g, image.color.b, 1), lifeTime).SetLink(gameObject).SetEase(alphaCurve);
         //image.DOFade(1,lifeTime).SetEase(alphaCurve); #

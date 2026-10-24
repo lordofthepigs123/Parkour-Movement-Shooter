@@ -22,7 +22,9 @@ public class AngleJumpParticleManager : MonoBehaviour
         baseMult = Mathf.Clamp(baseMult, 0, maxBaseMult);
         //Create
         GameObject particle = Instantiate(jumpParticle, transform.position, Quaternion.identity, transform);// attach particle to this object
-        particle.transform.localScale = Vector3.one * (minScale + baseMult * scaleMult);
+        Vector3 scale = Vector3.one * (minScale + baseMult * scaleMult);
+        if (!float.IsNaN(scale.x))
+        particle.transform.localScale = scale;
         JumpParticle jp = particle.GetComponent<JumpParticle>();
         jp.lifeTime = particleLifeTime;
         jp.travelDis = minTravelDis + baseMult * travelDisMult;

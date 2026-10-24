@@ -43,6 +43,7 @@ public class EnviromentInteractionStateMachine : StateManager<EnviromentInteract
     [SerializeField] private AnimationCurve _strideFWDCurve;
     [SerializeField] private AnimationCurve _strideVelToDisCurve;
     [SerializeField] private AnimationCurve _footLiftCurve;
+    [SerializeField] private AnimationCurve _translateAdjCurve;
     [SerializeField] private float _maxStepDownDis;
     [SerializeField] private float _wallRayLower;
     [SerializeField] private float _wallRayVelMult;
@@ -97,7 +98,7 @@ public class EnviromentInteractionStateMachine : StateManager<EnviromentInteract
     private void Start()
     {
         _context = new EnviromentInteractionContext(this, _hipsConstraint, _leftLegIkConstraint, _rightLegIkConstraint, _leftArmIkConstraint, _rightArmIkConstraint, _fwdAirSearchReference, _bwdAirSearchReference, _rb, _rootCollider, _rootBodyTransform, _mr, _groundLayer,
-        _strideBACCurve, _strideFWDCurve, _strideVelToDisCurve, _footLiftCurve, _maxVelocityMod,
+        _strideBACCurve, _strideFWDCurve, _strideVelToDisCurve, _footLiftCurve, _translateAdjCurve, _maxVelocityMod,
         _maxStepDownDis, _wallRayLower, _wallRayVelMult, _transRatioMod, _wallStrideRatioMod, _placeOffsetDis, _resetDur, _resetDurMod, _ikEnterDur, _ikExitDur, _minCompleteRatio, _strideCurve,
         _footRotCurve, _strideHeightCurve, _minCenterDisplacement, _maxReverseSpeed, _speedLimiterThreshold, _stepDirThresholdBuf, _smoothNormalMult, _hipDisToHeight, _hipBounceSmooth, _hipPosSmooth, _hipLerpSmooth,
         _strechGive, _backRunDivisor, _maxAngleChange, _breakMult, _rayNormalFac, _rayNWallFac, _slopeLowerMax, _footLength, _fd, _airPosLerpCurve, _airDisLegExtendCurve, _timeCap, _airRotLerpMult, 

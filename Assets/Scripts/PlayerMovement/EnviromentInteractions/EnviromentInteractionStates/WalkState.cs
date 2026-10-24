@@ -31,7 +31,7 @@ public class WalkState : EnviromentInteractionState
         if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.air)
         {
             //when ungrounding or jumping
-            Debug.Log("Air");
+            //Debug.Log("Air");
             return thisEState.Air;
         }
         if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunning ||
@@ -40,7 +40,7 @@ public class WalkState : EnviromentInteractionState
         Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallresistdown)
         {
             //when ungrounding or jumping
-            Debug.Log("Wall");
+            //Debug.Log("Wall");
             return thisEState.Wall;
         }
 

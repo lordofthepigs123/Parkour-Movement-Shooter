@@ -20,7 +20,6 @@ public class PlayerGrind : Attacher
     [SerializeField] public  float angMult;
     [SerializeField] float swingMaxDis;
     [SerializeField] float swingMinDis;
-    [SerializeField] float exitSpdMult;
     [SerializeField] float exitBoost;
     [SerializeField] float swingingForce;
     [SerializeField] float extraProximityTime;
@@ -28,7 +27,6 @@ public class PlayerGrind : Attacher
     [SerializeField] float enterSwingTime;
     [SerializeField] float enterGrindTime;
     [SerializeField] float maxBoost;
-    [SerializeField] float hopMovMult;
     [SerializeField] float hopPullForce;
     [SerializeField] float hopVertMult;
     [SerializeField] public float mouseDirStr;
@@ -361,7 +359,7 @@ public class PlayerGrind : Attacher
     private void StateHandler()
     {
         //input direction
-        inputDir = ih.planeInputDir(upSpline, false);
+        inputDir = ih.PlaneTwistDir(upSpline, ih.baseInputDir);
 
         if (state == GrindState.inHop)
         {
@@ -552,7 +550,7 @@ public class PlayerGrind : Attacher
         aboveRail = true;
         sm.accelRail = true;
         state = GrindState.onRail;
-        cm.enableCol(false, currentRailCol);//disable collisions between player and rail
+        cm.EnableCol(false, currentRailCol);//disable collisions between player and rail
         //set velocity projected and warped along tangent
         Vector3 tangentVel = Vector3.Project(rb.linearVelocity, tangentSpline);
         float3 desiVel = tangentVel + tangentVel.normalized * Mathf.Pow(rb.linearVelocity.magnitude - tangentVel.magnitude, 1 / enterVelWarpMult); // add part of lost velocity to tangent vel
@@ -789,7 +787,7 @@ public class PlayerGrind : Attacher
         //Debug.DrawRay(transform.position,  rb.velocity.normalized * 2, Color.blue, 2);
 
         Vector3 applyForce = Vector3.zero;
-        Vector3 applyDir = ih.planeInputDir(velocityNormal.normalized, false) + initialUp * 2f;
+        Vector3 applyDir = ih.PlaneTwistDir(velocityNormal.normalized, ih.baseInputDir) + initialUp * 2f;
         if (Vector3.Dot(rb.linearVelocity, triggerNormal) < 0)//if there is velocity countering intended dir
             applyForce -= Vector3.Project(rb.linearVelocity, triggerNormal) * 0.7f;//apply partially negating force
         Vector3 newVel = rb.linearVelocity + applyForce;
@@ -808,7 +806,7 @@ public class PlayerGrind : Attacher
         Vector3 velocityNormal = Quaternion.AngleAxis(90 * tempAngle / Math.Abs(tempAngle), tempCross) * rb.linearVelocity;
 
         Vector3 applyForce = Vector3.zero;
-        Vector3 applyDir = ih.planeInputDir(velocityNormal.normalized,false) + Vector3.Dot(rb.linearVelocity.normalized, triggerNormal) * triggerNormal * 2;
+        Vector3 applyDir = ih.PlaneTwistDir(velocityNormal.normalized, ih.baseInputDir) + Vector3.Dot(rb.linearVelocity.normalized, triggerNormal) * triggerNormal * 2;
         Vector3 projectVel = -Vector3.Project(rb.linearVelocity, triggerNormal);
         if (Vector3.Dot(rb.linearVelocity, triggerNormal) < 0)//if there is velocity countering intended dir
             applyForce += projectVel * 0.7f;//apply partially negating force

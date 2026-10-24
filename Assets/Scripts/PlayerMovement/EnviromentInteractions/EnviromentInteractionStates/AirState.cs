@@ -35,7 +35,7 @@ public class AirState : EnviromentInteractionState
         Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallresistdown)
         {
             //when ungrounding or jumping
-            Debug.Log("Wall");
+            //Debug.Log("Wall");
             return thisEState.Wall;
         }
 

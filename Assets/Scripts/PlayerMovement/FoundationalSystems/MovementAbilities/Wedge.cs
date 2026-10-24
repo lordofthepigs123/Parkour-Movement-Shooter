@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using DG.Tweening;
 
@@ -239,7 +237,7 @@ public class Wedge : MonoBehaviour
         StopAllCoroutines();
         rb.useGravity = true;
         sm.dashing = false;
-        if (!cm.TouchingWall && !wr.proximWall) // remove some velocity at end of dash unless tranistioned
+        if (!cm.TouchingSurface && !wr.proximWall) // remove some velocity at end of dash unless tranistioned
             rb.linearVelocity = rb.linearVelocity * removeVelEndDash;
     }
 
