@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Animations.Rigging;
 
 public class LegStateMachine : StateManager<LegStateMachine.ELegState>
 {
@@ -20,7 +19,8 @@ public class LegStateMachine : StateManager<LegStateMachine.ELegState>
         AirAproach,
         Search,
         Step,
-        BackStep
+        BackStep,
+        Resist
     }
 
     private EnviromentInteractionContext _context;
@@ -36,6 +36,7 @@ public class LegStateMachine : StateManager<LegStateMachine.ELegState>
         States.Add(ELegState.Search, new LegSearchState(LContext, ELegState.Search));
         States.Add(ELegState.Step, new LegStepState(LContext, ELegState.Step));
         States.Add(ELegState.BackStep, new LegBackStepState(LContext, ELegState.BackStep));
+        States.Add(ELegState.Resist, new LegResistState(LContext, ELegState.Resist));
 
          // Set first state
         CurrentStateKey = ELegState.AirSearch;

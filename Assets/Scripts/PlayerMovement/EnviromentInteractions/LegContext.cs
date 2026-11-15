@@ -81,13 +81,35 @@ public class LegContext
         RaycastHit temp = GetStepPointRaycast(WaistToDownDist * RayDir.normalized, ThisIkConstraint.data.tip.position);
         Context.StrideNormal[Side] = temp.normal; // zero if no hit
         ThisLegPoint = temp.point; // zero if no hit
+        RayDirNormal = -BlendBoolNormal(temp.normal, Context.RootTransform.up);
     }
 
-    public Vector3 RootToGround()
+    public Vector3 BlendBoolNormal(Vector3 from, Vector3 to)
+    {
+        float blendMod;
+        if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunningup)
+            blendMod = Context.RayUpWallFac;
+        else if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunning)
+            blendMod = Context.RayHorWallFac;
+        else if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunningdown)
+            blendMod = Context.RayDwnWallFac;
+        else
+            blendMod = Context.RayNormalFac;
+        return BlendDotPowVec(from, to, blendMod);
+    }
+
+    public Vector3 BlendDotPowVec(Vector3 from, Vector3 to, float pow)
+    {
+        float blend = (Vector3.Dot(from, to) + 1) / 2; // up & normal: oppose 0 - 1 align
+        blend = Mathf.Pow(blend, pow); // lower pow value -> bias towards "to"
+        return Vector3.Lerp(from, to, blend).normalized;
+    }
+
+    public Vector3 LegRootToGround()
     {
         //displacement between direct tracking pos below hips and hips
-        RaycastHit temp = GetStepPointRaycast(WaistToDownDist * RayDirNormal, ThisIkConstraint.data.root.position);
-        Vector3 tempDif = temp.point - ThisIkConstraint.data.root.position;
+        RaycastHit temp = GetStepPointRaycast(WaistToDownDist * RayDirNormal, ThisLegTransform.position);
+        Vector3 tempDif = temp.point - ThisLegTransform.position;
         return tempDif;
     }
 
@@ -127,7 +149,7 @@ public class LegContext
     {
         if (mult <= 0.01f) return point;
         // translate foot tip pos to equivalent point on floor that simulates realistic gravitational stabilize on slopes
-        Vector3 rootToground = RootToGround();
+        Vector3 rootToground = LegRootToGround();
         float targetMag = Mathf.Cos(Vector3.Angle(rootToground, -ThisLegNormal) * Mathf.Deg2Rad) * rootToground.magnitude; // a = cos() * h
         Vector3 hitToTarget = -targetMag * ThisLegNormal - rootToground; // calc translation along ground plane
         return point + hitToTarget * mult; // apply translation

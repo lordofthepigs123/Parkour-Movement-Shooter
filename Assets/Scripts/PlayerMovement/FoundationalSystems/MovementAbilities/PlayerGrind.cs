@@ -1,8 +1,5 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using Unity.Mathematics;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Splines;
 
@@ -43,7 +40,7 @@ public class PlayerGrind : Attacher
     private float accelTimer;
     [HideInInspector] public bool lockedWithRail;
     private bool SPready;
-    public bool aboveRail;// triggered by RailDetectorHandler
+    public bool AboveRail {get; private set;}// triggered by RailDetectorHandler
     public bool curntDir;
     private Vector3 inputDir;
     private float3 tangentSpline;
@@ -60,13 +57,13 @@ public class PlayerGrind : Attacher
     private bool semiProximity;
     [HideInInspector] public Vector3 triggerNormal;// obtained by RailDetectorHandler
     [HideInInspector] public Vector3 swingPoint;
-    private RaycastHit hopPoint;
 
     [Header("Components")]
     public RailScript currentRailScript;// obtained by RailDetectorHandler
     public Collider currentRailCol;// obtained by RailDetectorHandler
     private PlayerStateMachine sm;
     private PlayerColliderManager cm;
+    private HeatHandler hh;
 
     [Header("States")]
     public GrindState state;
@@ -91,6 +88,7 @@ public class PlayerGrind : Attacher
         sm = GetComponent<PlayerStateMachine>();
         ih = GetComponent<InputHandler>();
         cm = GetComponent<PlayerColliderManager>();
+        hh = GetComponent<HeatHandler>();
     }
     /*
     public void HandleJump(InputAction.CallbackContext context)
@@ -286,7 +284,6 @@ public class PlayerGrind : Attacher
 
         if (state == GrindState.swinging)
         {
-            Debug.DrawRay(transform.position,rb.GetAccumulatedForce() * 2, Color.magenta);
             checkExitSwing();
             return;
         }
@@ -304,7 +301,7 @@ public class PlayerGrind : Attacher
                 exitRail();
                 return;
             }
-            if ((ih.keyE && !ih.activatedE) || !aboveRail)
+            if ((ih.keyE && !ih.activatedE) || !AboveRail)
             {
                 ih.activatedE = true;
                 exitRail();
@@ -333,7 +330,7 @@ public class PlayerGrind : Attacher
                 exitRail();
                 return;
             }
-            if ((ih.keyE && !ih.activatedE) || !aboveRail)
+            if ((ih.keyE && !ih.activatedE) || !AboveRail)
             {
                 ih.activatedE = true;
                 exitRail();
@@ -381,8 +378,10 @@ public class PlayerGrind : Attacher
         if (!inProximity)
             return;
         
-        if (aboveRail) //if on the rail, restirct player along the rail
+        if (AboveRail) //if on the rail, restirct player along the rail
         {
+            hh.FrictionNormal = upSpline;
+
             if (state == GrindState.onRail)
             {
                 accelMovement();
@@ -404,7 +403,6 @@ public class PlayerGrind : Attacher
         if (state == GrindState.swinging)
         {
             PlayerSwingMovement();
-            Debug.DrawRay(rb.worldCenterOfMass, rb.linearVelocity / 3, Color.blue, 1);
             return;
         }
     }
@@ -418,9 +416,7 @@ public class PlayerGrind : Attacher
         upSpline = railScript.transform.rotation * upSpline;
         worldPos = railScript.LocalToWorldConversion(posSpline);//Converting the local positions into world positions.
         tangentSpline = math.normalize(tangentSpline);
-        Debug.DrawRay(worldPos, tangentSpline * 4, Color.green,2);
         upSpline = math.normalize(upSpline);
-        Debug.DrawRay(swingPoint,upSpline * 2, Color.darkRed,2);
         leftSpline = Vector3.Cross(upSpline, tangentSpline);
 
         //Calculate the direction the player is going down the rail
@@ -499,7 +495,11 @@ public class PlayerGrind : Attacher
         //Debug.Log(tangentSpline);
             float tempMult = tempDot < 0 ? decelRate : playerAccel; // decelerating or accelerating?
         Vector3 applyForce = tempDot * tempMult * tangentSpline * (1 + accelTimer * accelTimeMult);
-        rb.AddForce(applyForce, ForceMode.Force);
+        if (!float.IsNaN(applyForce.x))
+        {
+            rb.AddForce(applyForce, ForceMode.Force);
+            hh.AddContactFrictionForce(applyForce);
+        }
         //Debug.DrawRay(transform.position, flatTangent * 2, Color.blue);
         //Debug.DrawRay(transform.position, tangentSpline * 2, Color.green);
         //possibly gravity force
@@ -509,19 +509,24 @@ public class PlayerGrind : Attacher
     private void grindRailMovement()
     {
         //as long as not input dir backwards keep grinding
+        Vector3 applyForce = Vector3.zero;
         float tempDot = Vector3.Dot(tangentSpline, inputDir);
         if (tempDot < 0)
         {
-            rb.AddForce(tempDot * tangentSpline * decelRate);
+            applyForce = tempDot * decelRate * tangentSpline;
         }
         else if (rb.linearVelocity.magnitude < grindSpeed)
         {
-            //Debug.Log(rb.velocity.magnitude);
-            rb.AddForce(tangentSpline * (grindSpeed - rb.linearVelocity.magnitude), ForceMode.Force);
-            //Debug.Log((rb.velocity.normalized * (grindSpeed - rb.velocity.magnitude)).magnitude);
+            applyForce = (grindSpeed - rb.linearVelocity.magnitude) * tangentSpline;
         }
 
-        //possibly gravity force
+        //possibly gravity force #
+
+        if (applyForce != Vector3.zero && !float.IsNaN(applyForce.x))
+        {
+            rb.AddForce(applyForce, ForceMode.Force);
+            hh.AddContactFrictionForce(applyForce);
+        }
     }
 
     private void CalculateAndSetRailPosition()
@@ -547,7 +552,7 @@ public class PlayerGrind : Attacher
 
     private void lockRail()
     {
-        aboveRail = true;
+        SetAboveRail(true);
         sm.accelRail = true;
         state = GrindState.onRail;
         cm.EnableCol(false, currentRailCol);//disable collisions between player and rail
@@ -601,15 +606,17 @@ public class PlayerGrind : Attacher
         //Set aboveRail to false, clear the rail script, and push the player off the rail.
         Debug.Log("exitRail");
         state = GrindState.exiting;
-        aboveRail = false;
+        SetAboveRail(false);
         sm.grinding = false;
         sm.accelRail = false;
         sm.exitingSlope = true;
         SPready = true;
 
-        float tempAng = Mathf.Clamp(Vector3.Angle(rb.linearVelocity,inputDir),0,90);// returns dif in degrees, reduce if towards vel
-        rb.AddForce(inputDir * (1 + Mathf.Sin(tempAng * Mathf.Deg2Rad) / rb.linearVelocity.magnitude) / (1 + 1 / rb.linearVelocity.magnitude) * exitBoost, ForceMode.Impulse);//Exit force
         exitTimer = 0;
+
+        float tempAng = Mathf.Clamp(Vector3.Angle(rb.linearVelocity,inputDir),0,90);// returns dif in degrees, reduce if towards vel
+        Vector3 boostForce = (1 + Mathf.Sin(tempAng * Mathf.Deg2Rad) / rb.linearVelocity.magnitude) / (1 + 1 / rb.linearVelocity.magnitude) * exitBoost * inputDir;
+        rb.AddForce(boostForce, ForceMode.Impulse);
     }
 
     private void exitStandard()
@@ -617,7 +624,7 @@ public class PlayerGrind : Attacher
         //Set aboveRail to false, clear the rail script, and push the player off the rail.
         Debug.Log("exit Standard");
         state = GrindState.exiting;
-        aboveRail = false;
+        SetAboveRail(false);
         sm.grinding = false;
         sm.accelRail = false;
         sm.swinging = false;
@@ -649,8 +656,6 @@ public class PlayerGrind : Attacher
             if (currentPos != 1 && currentPos != 0)
             {
                 ih.activatedE = true;
-                Debug.DrawRay(swingPoint, tangentSpline * 4, Color.magenta, 5);
-                Debug.DrawRay(swingPoint, rb.linearVelocity * 4, Color.greenYellow, 5);
                 
                 enterSwing();
             }
@@ -722,7 +727,6 @@ public class PlayerGrind : Attacher
         //forward back movement from inputs
         Vector3 tangent = Quaternion.AngleAxis(90, tangentSpline) * radius;
         Vector3 tangentialAcc = Vector3.ProjectOnPlane(inputDir, transform.up).normalized * swingingForce;
-        Debug.DrawRay(rb.worldCenterOfMass, tangentialAcc, Color.green);
         Vector3 applyForce = (tangentialAcc + counterAcc) * rb.mass;
         rb.AddForce(applyForce, ForceMode.Force);
 
@@ -761,7 +765,6 @@ public class PlayerGrind : Attacher
         //add boost that is semi proportional to velocity but curves out to maxboost
         float applyMag = (float)Math.Pow(1 / (1 + Math.Pow(1 + 1 / maxBoost, -rb.linearVelocity.magnitude)) - 0.5f, 0.5f) * maxBoost;
         rb.AddForce(rb.linearVelocity.normalized * applyMag, ForceMode.Impulse);//Exit force   #
-        Debug.Log(applyMag + "base");
 
         exitTimer = 0;//Exiting time
     }
@@ -795,7 +798,6 @@ public class PlayerGrind : Attacher
             applyForce += Vector3.up * newVel.y * 0.7f;
         applyForce += applyDir.normalized * hopVertMult * strengtMult;// + adjust force for existing velocity 
         rb.AddForce(applyForce, ForceMode.Impulse);
-        Debug.DrawRay(rb.worldCenterOfMass, applyForce, Color.black, 3);
     }
 
     private void railHopFwd(float strengtMult)
@@ -815,6 +817,11 @@ public class PlayerGrind : Attacher
             applyForce -= Vector3.down * newVel.y * 0.7f;
         applyForce += applyDir.normalized * hopVertMult * strengtMult;// + adjust force for existing velocity 
         rb.AddForce(applyForce, ForceMode.Impulse);
-        Debug.DrawRay(rb.worldCenterOfMass, applyForce, Color.blue, 3);
+    }
+
+    public void SetAboveRail(bool var)
+    {
+        AboveRail = var;
+        hh.HHAboveRail = var;
     }
 }

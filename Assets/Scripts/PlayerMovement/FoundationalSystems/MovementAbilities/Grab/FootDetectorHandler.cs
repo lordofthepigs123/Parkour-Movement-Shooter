@@ -17,6 +17,7 @@ public class FootDetectorHandler : MonoBehaviour
     private Collider[] lapping = new Collider[1];
     private bool overlap;
     private Vector3[] directions;
+    [HideInInspector] public float LengthCapCheck;
     [HideInInspector] public List<Vector3> TargetStore = new List<Vector3>();
     [HideInInspector] public bool StateHasEnabled;
     [Header("Components")]
@@ -55,12 +56,13 @@ public class FootDetectorHandler : MonoBehaviour
             overlap = false;
             return;
         }
-        float lengthLerp = Mathf.Lerp(0, capsuleCheckLength, rb.linearVelocity.magnitude / velLengthModMax);
-        Vector3 displace = rb.linearVelocity.normalized * lengthLerp;
+        LengthCapCheck = Mathf.Lerp(0, capsuleCheckLength, rb.linearVelocity.magnitude / velLengthModMax);
+        Vector3 displace = rb.linearVelocity.normalized * LengthCapCheck;
         float radLerp = Mathf.Lerp(minCheckRadius,capsuleCheckRadius,rb.linearVelocity.magnitude / velRadModMax);
         int hit = Physics.OverlapCapsuleNonAlloc(transform.position, transform.position + displace, radLerp, lapping, checkLayer);
 
         overlap = hit != 0;
+        //Debug.DrawRay(transform.position, displace, Color.softRed);
     }
 
     private void Update()
@@ -114,7 +116,7 @@ public class FootDetectorHandler : MonoBehaviour
 
         //Add final hits to list
         TargetStore = hitsPoint;
-
+        
         /* debug
         for (int i = 0; i < hitsPoint.Count; i++)
         {

@@ -43,6 +43,11 @@ public class LegSearchState : LegState
             return thisEState.AirSearch;
         }
 
+        if (Co.Sm.resisting)
+        {
+            return thisEState.Resist;
+        }
+
         float displace = LContext.DistanceToCenterFlat(LContext.ThisLegTransform.position, LContext.TranslateAdjustOnNormal(LContext.ThisTargetTransform.position, Co.TranslateMult));
         float angDis = Vector3.Angle(LContext.LockedRotation * Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, LContext.LockedRotation * Vector3.up));
         float otherDisplace = LContext.DistanceToCenterFlat(Co.LegTransform[LContext.OtherSide].position, LContext.TranslateAdjustOnNormal(Co.LegIkConstraint[LContext.OtherSide].data.target.position, Co.TranslateMult));

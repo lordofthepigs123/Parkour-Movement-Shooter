@@ -75,14 +75,14 @@ public class LedgeDraw : MonoBehaviour
         if (!cm.TouchingSurface || ih.keySHIFT || cm.Grounded || rb.linearVelocity.y < -0.2f)
             return;
 
-        Debug.DrawRay(transform.position, -cm.wallNormal * FwdRange, Color.yellowNice);
+        //Debug.DrawRay(transform.position, -cm.wallNormal * FwdRange, Color.yellowNice);
         if (!Physics.Raycast(transform.position, -cm.wallNormal, out _rayHit, FwdRange, obstacleLayer))
             return;
 
         Vector3 checkPos = new Vector3 (transform.position.x, cam.position.y + aboveCheckDis, transform.position.z);
         float heightDif = checkPos.y - transform.position.y;
 
-        Debug.DrawRay(checkPos - cm.wallNormal * FwdDownRange/2, Vector3.down * (heightDif - sphereRadius), Color.purple);
+        //Debug.DrawRay(checkPos - cm.wallNormal * FwdDownRange/2, Vector3.down * (heightDif - sphereRadius), Color.purple);
 
         if (!Physics.Raycast(checkPos - cm.wallNormal * FwdDownRange/2, Vector3.down, out _rayHit, heightDif - sphereRadius, obstacleLayer))//check down if platform exists
             return;

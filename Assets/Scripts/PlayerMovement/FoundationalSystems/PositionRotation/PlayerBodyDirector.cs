@@ -9,7 +9,16 @@ public class PlayerBodyDirector : MonoBehaviour
     [Header("Components")]
     [SerializeField] Transform orientation;
     [SerializeField] Transform player;
-    [SerializeField] Rigidbody rb;
+    private InputHandler ih;
+    private PlayerColliderManager cm;
+    private Rigidbody rb;
+
+    private void Start()
+    {
+        ih = player.GetComponent<InputHandler>();
+        cm = player.GetComponent<PlayerColliderManager>();
+        rb = player.GetComponent<Rigidbody>();
+    }
 
     private void Update()
     {
@@ -19,9 +28,13 @@ public class PlayerBodyDirector : MonoBehaviour
     private void CalcRotation()
     {
         //blend between velocity dir (flipped) and orientation
-        Vector3 upDir = player.up;
+        Vector3 upDir;
+        if (cm.TouchingWall) 
+            upDir = cm.wallNormal;
+        else
+            upDir = player.up;
         Vector3 faceDir = Vector3.ProjectOnPlane(rb.linearVelocity, upDir).normalized;
-        Vector3 flatOri = Vector3.ProjectOnPlane(orientation.forward, upDir).normalized;
+        Vector3 flatOri = ih.PlaneTwistDir(upDir, orientation.forward);
         float dirOriDot = Vector3.Dot(faceDir, flatOri);
         if (dirOriDot < -forwardExtraBuf)
         { // forward vs backward
@@ -33,6 +46,6 @@ public class PlayerBodyDirector : MonoBehaviour
             faceDir = Vector3.Lerp(flatOri, faceDir, tempRatio);
         } 
 
-        transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(faceDir, Vector3.up), Vector3.up);
+        transform.rotation = Quaternion.LookRotation(ih.PlaneTwistUndo(upDir, faceDir), Vector3.up);
     }
 }

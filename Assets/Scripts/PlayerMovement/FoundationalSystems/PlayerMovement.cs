@@ -3,6 +3,8 @@ using UnityEngine;
 public class PlayerMovement : MonoBehaviour
 {
     [Header("Variables")]
+    [SerializeField] float driftSpd;
+    [SerializeField] float MAXPlayerSpd;
     [SerializeField] float jumpForce;
     [SerializeField] float SPboostForce;
     [SerializeField] float exitTime;
@@ -15,39 +17,44 @@ public class PlayerMovement : MonoBehaviour
     public float maxSlopeAngle;
     public float minSlopeAngle;
     [SerializeField] float koyoteTime;
+    [SerializeField] float resistingAng;
+    [SerializeField] float resAngBuffer;
 
     [Header("Publics")]
-    public bool canJump;
-    public float moveSpeed => sm.moveSpeed;
+    [SerializeField] private float moveSpeed => sm.moveSpeed;
     [HideInInspector] public Vector3 slopeNormal;
+    [HideInInspector] public Vector3 LinearFFrictForce;
     
     private RaycastHit slopeHit;
     private float exitTimer;
+    private bool canJump;
+    private bool fDrifting;
     private bool readyToJump;
     private bool SPready;
     private Vector3 flatVel;
     private Vector3 moveDirection;
 
     [Header("Components")]
-    private PlayerStats ps;
     private InputHandler ih;
     private PlayerColliderManager cm;
+    private HeatHandler hh;
     private PlayerStateMachine sm;
     private Rigidbody rb;
     [SerializeField] AngleJumpParticleManager aj;
 
     private void Start()
     {
-        ps = GetComponent<PlayerStats>();
         rb = GetComponent<Rigidbody>();
         ih = GetComponent<InputHandler>();
         cm = GetComponent<PlayerColliderManager>();
+        hh = GetComponent<HeatHandler>();
         sm = GetComponent<PlayerStateMachine>();
         readyToJump = true;
     }
 
     private void FixedUpdate()
     {
+        DoFFriction();
         if (sm.restricted || sm.rolling || sm.dashing || sm.freeFalling || sm.swinging || sm.grinding || sm.accelRail)
         {
             return;
@@ -84,6 +91,9 @@ public class PlayerMovement : MonoBehaviour
 
     private void MyInput()
     {
+        //is input direction resisting
+        CalcResisting();
+        
         flatVel = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
         //when to jump
         if (ih.ikeySPACE && readyToJump && canJump)
@@ -113,27 +123,34 @@ public class PlayerMovement : MonoBehaviour
 
         if (OnSlope() && !sm.exitingSlope)
         {
-            rb.AddForce(GetSlopeMoveDirection(moveDirection) * moveSpeed * ps.SPD.Value / 11, ForceMode.Force);
+            Vector3 applyForce = moveSpeed * GetSlopeMoveDirection(moveDirection);
 
+            //if moving down, stick to ground force
             if (moveDirection.y < 0)
-                rb.AddForce(Vector3.down * 2f * flatVel.magnitude, ForceMode.Force);
+                applyForce += 2f * flatVel.magnitude * Vector3.down; // #
+            
+            rb.AddForce(applyForce, ForceMode.Force);
+            hh.AddContactFrictionForce(applyForce);
             return;
         }
 
         //Gravity while falling / short jump
         if (sm.inAir)
         {
-            rb.AddForce(moveDirection.normalized * moveSpeed * ps.SPD.Value / 11 * airMultiplier, ForceMode.Force);
+            rb.AddForce(moveDirection.normalized * moveSpeed * airMultiplier, ForceMode.Force);
             if (rb.linearVelocity.y < 0)
             {
-                rb.linearVelocity += Physics.gravity * (fallMultiplier - 1) * Time.deltaTime;
+                rb.linearVelocity += Physics.gravity * (fallMultiplier - 1) * Time.fixedDeltaTime;
             }
             return;
         }
+
         if (sm.wallRunningUp || sm.wallRunningDown)
         {
             //quick strafe/adjust movement side ways when wall run up/down
-            rb.AddForce(Vector3.Project(moveDirection, cm.tangentWall) * moveSpeed * ps.SPD.Value / 11, ForceMode.Force);
+            Vector3 applyForce = moveSpeed * Vector3.Project(moveDirection, cm.tangentWall);
+            rb.AddForce(applyForce, ForceMode.Force);
+            hh.AddContactFrictionForce(applyForce);
             return;
         }
 
@@ -141,13 +158,15 @@ public class PlayerMovement : MonoBehaviour
 
         if (cm.Grounded)
         {
-            rb.AddForce(moveDirection * moveSpeed * ps.SPD.Value / 11, ForceMode.Force);
-            //Debug.Log("r " + moveDirection * moveSpeed * ps.SPD.Value / 11);
+            //apply grounded movement
+            Vector3 applyForce = moveSpeed * moveDirection;
+            rb.AddForce(applyForce, ForceMode.Force);
+            hh.AddContactFrictionForce(applyForce);
             return;
         }
     }
 
-    public void Jump()
+    private void Jump()
     {
         sm.exitingSlope = true;
         exitTimer = exitTime;
@@ -181,7 +200,7 @@ public class PlayerMovement : MonoBehaviour
         canJump = false;
     }
 
-    public bool OnSlope()
+    private bool OnSlope()
     {
         if (Physics.Raycast(cm.RotAdjustPosition(), Vector3.down, out slopeHit, 2))
         {
@@ -193,12 +212,12 @@ public class PlayerMovement : MonoBehaviour
         return false;
     }
 
-    public Vector3 GetSlopeMoveDirection(Vector3 direction)
+    private Vector3 GetSlopeMoveDirection(Vector3 direction)
     {
         return Vector3.ProjectOnPlane(direction, slopeNormal).normalized;
     }
 
-    public float getAngularPush(Vector3 normal, Vector3 contactLength, Vector3 contact)
+    private float getAngularPush(Vector3 normal, Vector3 contactLength, Vector3 contact)
     {
         Vector3 diff = rb.position - contact;
         float size = cm.activeCol.bounds.size.y / 2;
@@ -215,5 +234,47 @@ public class PlayerMovement : MonoBehaviour
 
         aj.createParticle(force);
         return force;
+    }
+
+    private void DoFFriction()
+    {
+        float spd = rb.linearVelocity.magnitude;
+        Vector3 applyForce = Vector3.zero;
+        if (spd > MAXPlayerSpd)
+        {
+            applyForce += (MAXPlayerSpd - spd) / Time.fixedDeltaTime * rb.linearVelocity.normalized;
+        }
+        if (spd > driftSpd)
+        {
+            fDrifting = true;
+            applyForce += -sm.driftFrict * rb.linearVelocity.normalized; // constant friction
+        }
+        else
+        {
+            fDrifting = false;
+            applyForce += -sm.statFDrag * rb.linearVelocity; // scales with spd
+        }
+        applyForce *= rb.mass;
+        rb.AddForce(applyForce);
+
+        LinearFFrictForce = applyForce;//setup resist calculations
+    }
+
+    private void CalcResisting()
+    {
+        bool reverseAlign;
+        if (moveDirection.magnitude != 0)
+        {
+            float switchAngle = resistingAng + (sm.resisting? 1 : -1) * resAngBuffer;
+            float resAngle = Vector3.Angle(moveDirection, -Vector3.ProjectOnPlane(rb.linearVelocity, cm.wallNormal));//find angle between input and -flatVel
+            reverseAlign = resAngle < switchAngle;
+        }
+        else
+        {
+            reverseAlign = false;
+        }
+        
+        sm.resisting = reverseAlign || sm.wallResistDown;
+        //# back resisting
     }
 }

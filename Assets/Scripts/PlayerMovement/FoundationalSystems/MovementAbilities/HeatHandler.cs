@@ -1,48 +1,76 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 public class HeatHandler : MonoBehaviour
 {
-    [Header("Variables")]
-    [SerializeField] public float heat; //0-100   //##################################### add hud meter
-    [SerializeField] float heatLossMult;
-    [SerializeField] float vibrationFreq;
-    public float heatOverallMult;  // multiplyer of actual player energy
-    [HideInInspector] public Vector3 lastPlayerVel;
-    private float vibeTimer;
-    private Vector3 inputDir;
+    [Header("HeatHandler")]
+    [SerializeField] private float contactFricEff; // 0 - 1
+    [SerializeField] private float heatMax;
+    [SerializeField] private float velDiv;
+    private Vector3 lastPlayerVel;
+    private Vector3 frictionContactForce;
 
-    public float energyKenetic;
-    public Vector3 heatNegative;
+    [HideInInspector] public Vector3 heatFricWork;
+    [HideInInspector] public Vector3 ResistForces;
+    [HideInInspector] public Vector3 FrictionNormal;
+    [HideInInspector] public bool HHAboveRail;
+    private bool contactingCon;
+    [Header("Heat Convection")]
+    [SerializeField] private float heatLossMult;
+    [SerializeField] private AnimationCurve velocityConvectCurve; // x 0 - 1
+    [SerializeField] private AnimationCurve heatAmbianceCurve; // x 0 - 1
+
+    [Header("Display")]
+    [SerializeField] public float heat;
+    [SerializeField] private float vibrationFreq;
+    [SerializeField] private float energyKenetic; // mainly for display
+    private float vibeTimer;
 
     [Header("Components")]
+    private PlayerStateMachine sm;
+    private PlayerMovement pm;
     private PlayerColliderManager cm;
-    private InputHandler ih;
     private Rigidbody rb;
-    private PlayerStats ps;
-    private PlayerGrind pg;
+
 
     [SerializeField] Slider SPD_bar;
     [SerializeField] Slider Heat_bar;
 
     private void Start()
     {
+        sm = GetComponent<PlayerStateMachine>();
+        pm = GetComponent<PlayerMovement>();
         cm = GetComponent<PlayerColliderManager>();
-        ih = GetComponent<InputHandler>();
         rb = GetComponent<Rigidbody>();
-        ps = GetComponent<PlayerStats>();
-        pg = GetComponent<PlayerGrind>();
+        frictionContactForce = Vector3.zero;
     }
     private void FixedUpdate()
     {
-        energyKenetic = 0.5f * rb.mass * rb.linearVelocity.sqrMagnitude * heatOverallMult;// Ek = 0.5mv²
+        energyKenetic = 0.5f * rb.mass * rb.linearVelocity.sqrMagnitude;// Ek = 0.5mv²
 
-        if (cm.TouchingSurface || pg.aboveRail) // if touching surface but not new contact calc friction
+        contactingCon = (cm.TouchingSurface && !sm.sliding && !sm.rolling) || HHAboveRail;
+        if (contactingCon) // if touching surface but not new contact calc friction
             friction();
+
+        StartCoroutine(UpdateAfterPhysics());
+    }
+
+    public void AddContactFrictionForce(Vector3 frameForce)
+    {
+        frictionContactForce += frameForce;
+    }
+
+    private IEnumerator UpdateAfterPhysics()
+    {
+        yield return new WaitForFixedUpdate();
+
+        if (contactingCon)
+            CalcFricitionAfterPhysics();
         airConvection();
-        heat = Mathf.Clamp(heat, 0, 100);
+        heat = Mathf.Clamp(heat, 0, heatMax);
+
+        frictionContactForce = Vector3.zero;
     }
 
     private void Update()
@@ -52,31 +80,35 @@ public class HeatHandler : MonoBehaviour
 
     private void friction()
     {
-        Vector3 modedLastPlayerVel = lastPlayerVel + cm.colImpulse; //remove any collision acceleration
-        //Debug.Log(lastPlayerVel + "&" + cm.colImpulse);
-        Vector3 tempNormal;
-        if (pg.aboveRail)
-            tempNormal = pg.upSpline;
-        else
-            tempNormal = cm.wallNormal;
-        float difEnergy = 0.5f * rb.mass * (Vector3.ProjectOnPlane(rb.linearVelocity, tempNormal).sqrMagnitude - Vector3.ProjectOnPlane(modedLastPlayerVel, tempNormal).sqrMagnitude) * heatOverallMult;//difference curnt and last
-        //Debug.DrawRay(transform.position,(Vector3.ProjectOnPlane(rb.velocity,tempNormal) - Vector3.ProjectOnPlane(modedLastPlayerVel,tempNormal)), Color.red, 2);
-
-        heatNegative = Vector3.zero;
-        if (difEnergy < 0)
-        {
-            heat -= difEnergy;
-            heatNegative = Vector3.ProjectOnPlane(rb.linearVelocity - modedLastPlayerVel, tempNormal);
-            //Debug.DrawRay(rb.worldCenterOfMass, heatNegative / Time.fixedDeltaTime / 500, Color.red, 2);
-        }
         lastPlayerVel = rb.linearVelocity;
+    }
+
+    private void CalcFricitionAfterPhysics()
+    {
+        if (!HHAboveRail)
+            FrictionNormal = cm.wallNormal;
+        
+        ResistForces = frictionContactForce + pm.LinearFFrictForce;
+        ResistForces = Vector3.ProjectOnPlane(ResistForces, FrictionNormal);
+
+        if (Vector3.Dot(ResistForces, -rb.linearVelocity.normalized) <= 0)// if forces not resisting linearVelocity
+        {
+            heatFricWork = Vector3.zero;
+            return;
+        }
+
+        Vector3 avgVel = (lastPlayerVel + rb.linearVelocity) / 2;
+
+        heatFricWork = Vector3.Project(ResistForces, avgVel) * (avgVel.magnitude * Time.fixedDeltaTime); // W = F * d
+
+        heat += heatFricWork.magnitude * contactFricEff;
     }
 
     private void airConvection()
     {
-        float v = rb.linearVelocity.magnitude;
-        float h = (2 + 0.1f * Mathf.Pow(v, 0.6f)) * Mathf.Pow(heat, 0.5f); //h = (2 + 0.1 * v_wind^0.6)(Tintl - Tamb)^0.5
-        float rate = h * heatLossMult * heat;//Q = h * A * (Tintl - Tamb)
+        float velocityMult = velocityConvectCurve.Evaluate(rb.linearVelocity.magnitude / velDiv); // # can change for windspeeds?
+        float heatMult = heatAmbianceCurve.Evaluate(heat / heatMax);// # change for hotter/colder areas 
+        float rate = velocityMult * heatMult * heatLossMult;
 
         heat -= rate * Time.fixedDeltaTime;
     }
@@ -98,9 +130,11 @@ public class HeatHandler : MonoBehaviour
             vibeTimer -= Mathf.PI * 8;
         float vibes = Mathf.Sin(1.2f * vibeTimer)/3 + Mathf.Pow(Mathf.Sin(vibeTimer),2)/3 + Mathf.Pow(Mathf.Cos(2 * vibeTimer),2)/3; //up and down movement of bars based on time
 
-        float display_SPD = energyKenetic + Mathf.Pow(energyKenetic, 0.7f) * vibes * 0.3f;
-        float display_heat = heat + Mathf.Pow(heat, 0.7f) * vibes * 0.3f;
-        SPD_bar.value = Mathf.Clamp(display_SPD , 0, 100); //The energy of the players speed blue bar
-        Heat_bar.value = Mathf.Clamp(display_heat, 0, 100); //The energy of the players heat orang bar
+        float mod_K = energyKenetic;
+        float display_SPD = mod_K + Mathf.Pow(mod_K, 0.7f) * vibes * 0.3f;
+        float mod_heat = heat;
+        float display_heat = mod_heat + Mathf.Pow(mod_heat, 0.7f) * vibes * 0.3f;
+        SPD_bar.value = Mathf.Clamp(display_SPD / heatMax , 0, 1); //The energy of the players speed blue bar
+        Heat_bar.value = Mathf.Clamp(display_heat / heatMax, 0, 1); //The energy of the players heat orang bar
     }
 }

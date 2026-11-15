@@ -11,11 +11,11 @@ public class AirState : EnviromentInteractionState
     public override void EnterState(){}
     public override void ExitState()
     {
-        ResetGeneralLegDir();
+        ResetGeneralLegDirLength();
     }
     public override void UpdateState()
     {
-        CalculateGeneralLegDir();
+        CalcGeneralLegDirLength();
     }
     public override void LateUpdateState()
     {
@@ -42,18 +42,16 @@ public class AirState : EnviromentInteractionState
         return StateKey;
     }
 
-    private void CalculateGeneralLegDir()
+    private void CalcGeneralLegDirLength()
     {
         Vector3 leftlegDis = Context.LegIkConstraint[EnviromentInteractionContext.EBodySide.LEFT].data.tip.position - Context.LegIkConstraint[EnviromentInteractionContext.EBodySide.LEFT].data.root.position;
         Vector3 rightlegDis = Context.LegIkConstraint[EnviromentInteractionContext.EBodySide.RIGHT].data.tip.position - Context.LegIkConstraint[EnviromentInteractionContext.EBodySide.RIGHT].data.root.position;
-        Vector3 generalDis = (leftlegDis + rightlegDis) / (2 * Context.LegLength);
-        generalDis = generalDis.normalized * generalDis.sqrMagnitude;
-        Context.Mr.GeneralLegDirection = generalDis;
+        Context.Mr.GeneralLegDirLength = (leftlegDis + rightlegDis) / (2 * Context.LegLength); // average dirLength from root to tip
         //Debug.DrawRay(Context.RootTransform.position,Context.Mr.GeneralLegDirection,Color.red,2);
     }
 
-    private void ResetGeneralLegDir()
+    private void ResetGeneralLegDirLength()
     {
-        Context.Mr.GeneralLegDirection = Vector3.zero;
+        Context.Mr.GeneralLegDirLength = Vector3.zero;
     }
 }

@@ -47,8 +47,8 @@ public class GrabHandler : Attacher
     {
         if (state == GrabState.idle)
         {
-            Debug.DrawLine(geCam.edge.start + Vector3.one * 0.01f, geCam.edge.end, Color.darkOliveGreen);
-            Debug.DrawLine(geFeet.edge.start, geFeet.edge.end + Vector3.one * 0.01f, Color.burlywood);
+            //Debug.DrawLine(geCam.edge.start + Vector3.one * 0.01f, geCam.edge.end, Color.darkOliveGreen);
+            //Debug.DrawLine(geFeet.edge.start, geFeet.edge.end + Vector3.one * 0.01f, Color.burlywood);
         }
 
         if (state == GrabState.exiting)

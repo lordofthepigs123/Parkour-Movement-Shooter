@@ -80,20 +80,14 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
         LContext.LockedRotation = LContext.OriginalFootRot;
     }
 
-    private Vector3 CalculateStepRaycastDirLength()
+    protected Vector3 CalcAntiClipRise(Quaternion footRotation, Vector3 riseNormal)
     {
-        //blend slope normal (high speed) and up vector
-        float tempMod = Co.Eism.CurrentStateKey == EEnviroment.Wall? Co.RayNWallFac : Co.RayNormalFac;
-        LContext.RayDirNormal = -BlendDotPowVec(CurrentNormal, Co.RootTransform.up, tempMod);
-        Vector3 rayDirLength = LContext.RayDirNormal * LContext.WaistToDownDist; //from waist to largest step down distance
-        return rayDirLength;
-    }
-
-    protected Vector3 BlendDotPowVec(Vector3 from, Vector3 to, float pow)
-    {
-        float blend = (Vector3.Dot(from, to) + 1) / 2;
-        blend = Mathf.Pow(blend, pow); // lower pow value -> bias towards "to"
-        return Vector3.Lerp(from, to, blend).normalized;
+        //components of current world rotation of foot box, extract displacement off of normal
+        float projMag;
+        projMag = Vector3.Project(footRotation * new Vector3(Co.FootRadius.x, 0, 0), riseNormal).magnitude; // x
+        projMag += Vector3.Project(footRotation * new Vector3(0, Co.FootRadius.y, 0), riseNormal).magnitude; // y
+        projMag += Vector3.Project(footRotation * new Vector3(0, 0, Co.FootRadius.z), riseNormal).magnitude; // z
+        return riseNormal * projMag;
     }
     
     private Vector3 CalculateStepRaycastPosition(float infront, Vector3 fwdDir)
@@ -110,6 +104,12 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
     protected Vector3 FootFlatVelocity()
     {
         return Vector3.ProjectOnPlane(Velocity, LContext.ThisLegNormal);
+    }
+
+    private Vector3 CalculateStepRaycastDirLength()
+    {
+        Vector3 rayDirLength = LContext.RayDirNormal * LContext.WaistToDownDist; //from waist to largest step down distance
+        return rayDirLength;
     }
 
     protected void FindIkStepPosition(float inFront)
@@ -143,6 +143,38 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
         HitOffsetDecompose(hitFromRoot);
     }
 
+
+    protected void FindIkResistPosition()
+    {
+        RaycastHit hitFromRoot;
+
+        //Search resist IK position
+        hitFromRoot = LContext.GetStepPointRaycast(CalculateResistRaycastDirLength(Co.CResistDirection), LContext.ThisLegTransform.position);
+        if (hitFromRoot.collider == null)
+        {
+            LContext.StrideInAir = true;
+            LContext.LastStepPos = Vector3.zero;
+            //when no hits
+            // ledge/air behaviour check #
+
+            return;
+        }
+        LContext.StrideInAir = false;
+
+        HitOffsetDecompose(hitFromRoot);
+    }
+
+    private Vector3 CalculateResistRaycastDirLength(Vector3 dir)
+    {
+        float length = LContext.Side == Co.MainResistSide? Co.FirstLength : Co.SecondLength; // check if this is the main side, select corresponding
+        Vector3 hipToWall = Vector3.Project(LContext.LegRootToGround(), LContext.ThisLegNormal);
+        float adjacent = Mathf.Sqrt(length * length - hipToWall.sqrMagnitude); // a^2 = c^2 - b^2
+        Vector3 rayDirLength = hipToWall * 1.05f + adjacent * dir;
+        //Debug.DrawRay(LContext.ThisLegTransform.position, rayDirLength, Color.blue, 2);
+        return rayDirLength;
+    }
+
+
     protected void SetIkTarget(Vector3 position, Quaternion rotation)
     {
         //LContext.ThisLegTransform.position
@@ -158,14 +190,12 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
 
     private void HitOffsetDecompose(RaycastHit rayHit)
     {
-        Vector3 tempPos = rayHit.point + rayHit.normal * Co.PlaceOffsetDis;//away from surface, clipping
-        
         //save LastStepPos
         if (LContext.LastStepPos == Vector3.zero)
-            LContext.LastStepPos = tempPos;
+            LContext.LastStepPos = rayHit.point;
         else
             LContext.LastStepPos = LContext.StepPos; // Step Pos before update
-        LContext.StepPos = tempPos;
+        LContext.StepPos = rayHit.point;
 
         Co.StepNormal[LContext.Side] = rayHit.normal;
         LContext.StepCol = rayHit.collider;
@@ -210,12 +240,20 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
     protected void AirToWalkExitChecks()
     {
         if (LContext.ThisLegNormal != Vector3.zero)
-            {
-                LContext.StridePos = LContext.ThisLegPoint + LContext.ThisLegNormal * Co.PlaceOffsetDis;
-                LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up,LContext.ThisLegNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
-            }
+        {
+            LContext.StridePos = LContext.ThisLegPoint;
+            LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up,LContext.ThisLegNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
+        }
         SetIkTarget(LContext.StridePos, LContext.StrideRotation);
         LContext.LastStepPos = Vector3.zero;
+        LContext.AirFrontLeg = LegContext.FrontLeg.UNSET;
+        Co.Mr.WallDistanceNormal = Vector3.zero;
+    }
+
+    protected void ResToWalkExitChecks()
+    {
+
+        SetIkTarget(LContext.StridePos, LContext.StrideRotation);
         LContext.AirFrontLeg = LegContext.FrontLeg.UNSET;
         Co.Mr.WallDistanceNormal = Vector3.zero;
     }
@@ -223,5 +261,25 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
     protected void WalkToAirExitChecks()
     {
         Co.ResetPlayerNormal();
+    }
+
+    protected void AirCollisionCast(Vector3 lerpWPos, out Vector3 applyWPos, out bool collision, out Vector3 collisionNormal)
+    {
+        RaycastHit hitFromRoot = LContext.GetStepPointRaycast(lerpWPos - LContext.ThisLegTransform.position, LContext.ThisLegTransform.position);
+        
+        collision = hitFromRoot.collider != null;
+        collisionNormal = hitFromRoot.normal;
+        if (!collision)
+        {
+            applyWPos = lerpWPos;
+            return;
+        }
+        
+        //Move apply pos up to surface
+        Vector3 shiftToSurface = Vector3.Project(hitFromRoot.point - lerpWPos, collisionNormal);
+        applyWPos = lerpWPos + shiftToSurface; // does not include antiClipRise
+        Debug.Log("dis " + (hitFromRoot.point - lerpWPos));
+        return;
+        
     }
 }

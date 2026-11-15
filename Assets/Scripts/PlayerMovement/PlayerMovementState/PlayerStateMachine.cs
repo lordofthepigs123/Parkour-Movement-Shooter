@@ -26,18 +26,25 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
     }
     
     [Header("Adjustable Variables")]
-    [SerializeField] float groundDrag;
-    [SerializeField] float slideDrag;
-    [SerializeField] float wallRunDrag;
-    [SerializeField] float upRunDrag;
-    [SerializeField] float downRunDrag;
-    [SerializeField] float grindDrag;
     [SerializeField] float airDrag;
-    [SerializeField] float dragFF;
+    [SerializeField] float groundFriction;
+    [SerializeField] float groundDriftF;
+    [SerializeField] float slideFriction;
+    [SerializeField] float slideDriftF;
+    [SerializeField] float rollFriction;
+    [SerializeField] float rollDriftF;
+    [SerializeField] float wallRunFriction;
+    [SerializeField] float wallRunDriftF;
+    [SerializeField] float upRunFriction;
+    [SerializeField] float upRunDriftF;
+    [SerializeField] float downRunFriction;
+    [SerializeField] float downRunDriftF;
+    [SerializeField] float grindFriction;
+    [SerializeField] float grindDriftF;
     [SerializeField] float defaultMovSpeed;
-    [SerializeField] float proneStickForce;
     [SerializeField] float proneSpeed;
-    [SerializeField] float proneDrag;
+    [SerializeField] float proneFriction;
+    [SerializeField] float proneDriftF;
     [SerializeField] float vdownSpeed;
     [SerializeField] float vupSpeed;
 
@@ -48,6 +55,7 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
     public bool sliding;
     public bool slidingOnSlope;
     public bool standingUp;
+    public bool prone;
     public bool freeFalling;
     public bool wallRunning;
     public bool wallRunningUp;
@@ -62,15 +70,18 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
     public bool grinding;
     public bool inAir;
     public bool exitingSlope;
+    public bool resisting;
     public float standUpRatio;
     public float moveSpeed;
+    public float statFDrag;
+    public float driftFrict;
+    
 
     [Header("Components")]
     [SerializeField] protected Transform cam;
     private MovementContext _context;
     private PlayerColliderManager cm;
     private PlayerCam pc;
-    private InputHandler ih;
     private Rigidbody rb;
     
     private void Start()
@@ -79,19 +90,25 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
 
         rb = GetComponent<Rigidbody>();
         cm = GetComponent<PlayerColliderManager>();
-        ih = GetComponent<InputHandler>();
         pc = cam.GetComponent<PlayerCam>();
+        rb.linearDamping = airDrag;
+
+            InitializeStates();
     }
 
+    private void InitializeStates() // Add States to inherited StateManager dictionary and set initial state
+    {
+        States.Add(EMovementState.freeze, new FreezeMState(_context, rb, pc, EMovementState.freeze));
+        //# to be expanded
+
+        // Set first state
+        CurrentStateKey = EMovementState.freeze;
+        CurrentState = States[CurrentStateKey];
+    }
 
     private void Update()
     {
         StateMachine();
-    }
-
-    private void FixedUpdate()
-    {
-        StateHandler();
     }
 
     private void StateMachine()
@@ -101,6 +118,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         {
             CurrentStateKey = EMovementState.freeze; // ##
             rb.linearVelocity = Vector3.zero;
+            statFDrag = 0;
+            driftFrict = 0;
             moveSpeed = 0;
             pc.fwdLocked = true;
         }
@@ -113,7 +132,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (wedgeGrabing)
         {
             CurrentStateKey = EMovementState.wedgegrabing;
-            rb.linearDamping = airDrag;
+            statFDrag = 0;
+            driftFrict = 0;
             moveSpeed = 0;
             pc.fwdLocked = true;
         }
@@ -121,14 +141,16 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (swinging)
         {
             CurrentStateKey = EMovementState.swinging;
-            rb.linearDamping = airDrag;
+            statFDrag = 0;
+            driftFrict = 0;
             moveSpeed = 0;
             pc.fwdLocked = false;
         }
         else if (inHop)
         {
             CurrentStateKey = EMovementState.inhop;
-            rb.linearDamping = airDrag;
+            statFDrag = 0;
+            driftFrict = 0;
             moveSpeed = 0;
             pc.fwdLocked = true;
         }
@@ -136,7 +158,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (grinding)
         {
             CurrentStateKey = EMovementState.grinding;
-            rb.linearDamping = grindDrag;
+            statFDrag = grindFriction;
+            driftFrict = grindDriftF;
             moveSpeed = 0;
             pc.fwdLocked = true;
         }
@@ -144,7 +167,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (accelRail)
         {
             CurrentStateKey = EMovementState.accelrail;
-            rb.linearDamping = groundDrag;
+            statFDrag = groundFriction;
+            driftFrict = groundDriftF;
             moveSpeed = 0;
             pc.fwdLocked = true;
         }
@@ -152,7 +176,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (dashing)
         {
             CurrentStateKey = EMovementState.dashing;
-            rb.linearDamping = airDrag;
+            statFDrag = 0;
+            driftFrict = 0;
             moveSpeed = defaultMovSpeed;
             pc.fwdLocked = true;
         }
@@ -160,7 +185,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (wallRunningUp)
         {
             CurrentStateKey = EMovementState.wallrunningup;
-            rb.linearDamping = upRunDrag;
+            statFDrag = upRunFriction;
+            driftFrict = upRunDriftF;
             moveSpeed = vupSpeed;
             pc.fwdLocked = true; 
         }
@@ -168,7 +194,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (wallRunningDown)
         {
             CurrentStateKey = EMovementState.wallrunningdown;
-            rb.linearDamping = downRunDrag;
+            statFDrag = downRunFriction;
+            driftFrict = downRunDriftF;
             moveSpeed = vdownSpeed;
             pc.fwdLocked = true;
         }
@@ -176,7 +203,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (wallResistDown)
         {
             CurrentStateKey = EMovementState.wallresistdown;
-            rb.linearDamping = downRunDrag;
+            statFDrag = downRunFriction;
+            driftFrict = downRunDriftF;
             moveSpeed = vdownSpeed;
             pc.fwdLocked = true;
         }
@@ -184,7 +212,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (wallRunning)
         {
             CurrentStateKey = EMovementState.wallrunning;
-            rb.linearDamping = wallRunDrag;
+            statFDrag = wallRunFriction;
+            driftFrict = wallRunDriftF;
             moveSpeed = defaultMovSpeed;
             pc.fwdLocked = true;
         }
@@ -192,7 +221,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (rolling)
         {
             CurrentStateKey = EMovementState.rolling;
-            rb.linearDamping = groundDrag;
+            statFDrag = rollFriction;
+            driftFrict = rollDriftF;
             moveSpeed = defaultMovSpeed;
             pc.fwdLocked = true;
         }
@@ -202,11 +232,13 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             CurrentStateKey = EMovementState.sliding;
             if (slidingOnSlope)
             {
-                rb.linearDamping = airDrag;
+                statFDrag = slideFriction;
+                driftFrict = 0;
             }
             else
             {
-                rb.linearDamping = slideDrag;
+                statFDrag = slideFriction;
+                driftFrict = slideDriftF;
             }
 
             moveSpeed = 0;
@@ -218,15 +250,17 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             CurrentStateKey = EMovementState.standingup;
             // lerp mods from prone to walk
             float tempComp = 1 - standUpRatio;
-            rb.linearDamping = proneDrag * tempComp + groundDrag * standUpRatio;
+            statFDrag = proneFriction * tempComp + groundFriction * standUpRatio;
+            driftFrict = groundDriftF;
             moveSpeed = proneSpeed * tempComp + defaultMovSpeed * standUpRatio;
             pc.fwdLocked = true;
         }
-        else if (ih.heldX && cm.Grounded)
+        else if (prone)
         {
             //Mode to prone
             CurrentStateKey = EMovementState.prone;
-            rb.linearDamping = proneDrag;
+            statFDrag = proneFriction;
+            driftFrict = proneDriftF;
             moveSpeed = proneSpeed;
             pc.fwdLocked = true;
         }
@@ -235,7 +269,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         {
             //Mode to freefall
             CurrentStateKey = EMovementState.freefall;
-            rb.linearDamping = dragFF;
+            statFDrag = 0;
+            driftFrict = 0;
             moveSpeed = defaultMovSpeed;
             pc.fwdLocked = false;
         }
@@ -243,7 +278,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (cm.Grounded && !exitingSlope)
         {
             CurrentStateKey = EMovementState.walking;
-            rb.linearDamping = groundDrag;
+            statFDrag = groundFriction;
+            driftFrict = groundDriftF;
             moveSpeed = defaultMovSpeed;
             pc.fwdLocked = true;
         }
@@ -251,7 +287,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else
         {
             CurrentStateKey = EMovementState.air;
-            rb.linearDamping = airDrag;
+            statFDrag = 0;
+            driftFrict = 0;
             moveSpeed = defaultMovSpeed;
             inAir = true;
             pc.fwdLocked = true;
@@ -259,13 +296,5 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
 
         if (CurrentStateKey != EMovementState.air)
             inAir = false;
-    }
-
-    private void StateHandler()
-    {
-        if (CurrentStateKey == EMovementState.prone)
-        {
-            rb.AddForce(proneStickForce * Vector3.down, ForceMode.Force);//stick to ground force
-        }
     }
 }

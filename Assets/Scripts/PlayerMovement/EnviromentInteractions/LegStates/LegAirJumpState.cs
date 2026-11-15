@@ -42,7 +42,7 @@ public class LegAirJumpState : LegState
         //reset to walk
         if (Co.Eism.CurrentStateKey == EEnviroment.Walk || Co.Eism.CurrentStateKey == EEnviroment.Wall)
         {
-            AirToWalkExitPrep();
+            AirToWalkExitPrep(); // constant step check until LContext.StrideInAir false
             if (!LContext.StrideInAir) 
             {
                 AirToWalkExitChecks();
@@ -55,10 +55,18 @@ public class LegAirJumpState : LegState
     private void FindNextIkAirPosition()
     {
         Vector3 desiPos = LContext.StepPos;
-        Vector3 desiNormal = Vector3.Lerp(LContext.ThisLegNormal, LContext.ThisIkConstraint.data.mid.forward, tipRatio);
-        desiPos += (1 - Vector3.Dot(LContext.ThisLegNormal,desiNormal)) * Co.FootLength * LContext.ThisLegNormal; // anti clip rise
-        LContext.StridePos = Vector3.Lerp(LContext.StridePos, desiPos, Time.deltaTime * 10);
+        Vector3 applyNormal = Vector3.Lerp(LContext.ThisLegNormal, LContext.ThisIkConstraint.data.mid.forward, tipRatio);
 
-        LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up, desiNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
+        LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up, applyNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
+        
+        desiPos += CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegNormal); // anti clip rise for start pos
+
+        Vector3 applyWPos = Vector3.Lerp(LContext.StridePos, desiPos, Time.deltaTime * 10);
+        Vector3 collisionNormal;
+        bool collision;
+        AirCollisionCast(applyWPos, out applyWPos, out collision, out collisionNormal);
+        if (collision)
+            applyWPos += CalcAntiClipRise(LContext.StrideRotation, collisionNormal); // anti clip rise
+        LContext.StridePos = applyWPos;
     }
 }

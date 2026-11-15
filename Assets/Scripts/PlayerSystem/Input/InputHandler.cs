@@ -388,4 +388,10 @@ public class InputHandler : MonoBehaviour
         Quaternion fromTo = Quaternion.FromToRotation(Vector3.up, normal);
         return fromTo * input;
     }
+
+    public Vector3 PlaneTwistUndo(Vector3 normal, Vector3 input)
+    {
+        Quaternion fromTo = Quaternion.FromToRotation(normal, Vector3.up);
+        return fromTo * input;
+    }
 }

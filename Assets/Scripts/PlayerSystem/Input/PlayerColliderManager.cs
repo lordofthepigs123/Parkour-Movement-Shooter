@@ -15,7 +15,7 @@ public class PlayerColliderManager : MonoBehaviour
     public bool TouchingWall {get; private set;}
     public bool MultiContact {get; private set;}
     [HideInInspector] public Vector3 wallNormal {get; private set;}
-    [HideInInspector] public Vector3 transNewNormal {get; private set;}
+    [HideInInspector] public Vector3 transNewNormal {get; private set;} // normal of only new surface in transition, not a blend
     [HideInInspector] public Vector3 tangentWall {get; private set;}
     [HideInInspector] public Vector3 upWall {get; private set;}
     [HideInInspector] public Vector3 colImpulse {get; private set;}
@@ -258,7 +258,7 @@ public class PlayerColliderManager : MonoBehaviour
             foreach (TrackedVector3 tv in transNewNormals)
             {
                 Vector3 normal = tv.Vector3;
-                transTotalNormal += normal;// average wallNormal # possible trigger distance weighting
+                transTotalNormal += normal;// average # possible trigger distance weighting
             }
             transNewNormals.Clear();
         }

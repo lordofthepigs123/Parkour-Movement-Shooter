@@ -26,7 +26,7 @@ public class TurretControl : MonoBehaviour
     {
         playerPos = player.worldCenterOfMass;
         distance = Vector3.Distance(playerPos, transform.position);
-        Debug.DrawRay(bulletSpawn.position, (playerPos - bulletSpawn.position).normalized);
+        //Debug.DrawRay(bulletSpawn.position, (playerPos - bulletSpawn.position).normalized);
         if(distance <= howClose && !Physics.Raycast(bulletSpawn.position, (playerPos - bulletSpawn.position).normalized, distance, objectLayer))//add raycast
         {
             Quaternion desi = Quaternion.Euler((playerPos - transform.position).normalized);

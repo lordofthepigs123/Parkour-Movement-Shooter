@@ -6,6 +6,8 @@ public class MainRagdollHandeler : PhysicsBody
 
     [SerializeField] float baseSpdAng;
     [SerializeField] float baseFricAng;
+    [SerializeField] float speedMult_Air;
+    [SerializeField] float friction_Air;
     [SerializeField] float speedMult_Grind;
     [SerializeField] float friction_Grind;
     [SerializeField] float sSpeedMult_standUp;
@@ -18,21 +20,26 @@ public class MainRagdollHandeler : PhysicsBody
     [SerializeField] float angle_WallRunUp;
     [SerializeField] float angle_WallRunDwn;
     [SerializeField] float angle_WallResDwn;
+    [SerializeField] float friction_slide;
+    [SerializeField] float turnMult_slide;
     [SerializeField] float speedMult_Prone;
     [SerializeField] float friction_Prone;
     [SerializeField] float maxYTiltSpeed;
     [SerializeField] AnimationCurve yTiltIntenistyRatio;
     [SerializeField] float maxMultSpeed;
     [SerializeField] float degreeMax; // degrees 0 - 90
-    [SerializeField] float legDirectionStrength;
+    [SerializeField] float minlegDirectionMult;
+    [SerializeField] float maxlegDirectionMult;
+    [SerializeField] float velExtendDiv;
     [SerializeField] float deflectionMult;
     public float AngularSet;
     [SerializeField] AnimationCurve wallTiltAway; // 0 - 1
 
     [HideInInspector] public float AngularDif;
     [HideInInspector] public Vector3 FixedRbNetAccel {get; private set;}
-    [HideInInspector] public Vector3 GeneralLegDirection;
-    [HideInInspector] public Vector3 WallDistanceNormal; // projected, magnitude inidcates distance ratio 0 - 1, when foot running towards wall
+    [HideInInspector] public Vector3 GeneralLegDirLength;
+    [HideInInspector] public Vector3 WallDistanceNormal; // projected, magnitude indicates distance ratio 0 - 1, when foot running towards wall
+    [HideInInspector] public Vector3 ResistDirection;
 
     [Header("Components")]
     private PlayerMovement pm;
@@ -55,7 +62,7 @@ public class MainRagdollHandeler : PhysicsBody
         hh = GetComponent<HeatHandler>();
         rb.freezeRotation = false; //enabled full rb ragdoll
         rb.maxAngularVelocity = AngularSet;
-        GeneralLegDirection = Vector3.zero;
+        GeneralLegDirLength = Vector3.zero;
     }
 
     private void Update()
@@ -123,7 +130,9 @@ public class MainRagdollHandeler : PhysicsBody
             spdMult_ang = speedMult_WallRun;
             angFriction = friction_WallRun;
             Vector3 tempSide = Vector3.Cross(Vector3.up, wr._wallNormal);
-            desiRotation = frictionAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * Quaternion.AngleAxis(angle_WallRunUp-90, tempSide) * bodyDirection.rotation;
+            Quaternion wallTilt = Quaternion.AngleAxis(angle_WallRunUp-90, tempSide);
+            //Quaternion resistRot = sm.resisting? : ;
+            desiRotation = ResistAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * wallTilt * bodyDirection.rotation;
             movementForces(1);
             angularResistance();
         }
@@ -133,7 +142,9 @@ public class MainRagdollHandeler : PhysicsBody
             spdMult_ang = speedMult_WallRun;
             angFriction = friction_WallRun;
             Vector3 tempSide = Vector3.Cross(Vector3.up, wr._wallNormal);
-            desiRotation = frictionAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * Quaternion.AngleAxis(angle_WallResDwn-90, tempSide) * bodyDirection.rotation;
+            Quaternion wallTilt = Quaternion.AngleAxis(angle_WallResDwn-90, tempSide);
+
+            desiRotation = ResistAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * wallTilt * bodyDirection.rotation;
             movementForces(1);
             angularResistance();
         }
@@ -143,8 +154,9 @@ public class MainRagdollHandeler : PhysicsBody
             spdMult_ang = speedMult_WallRun;
             angFriction = friction_WallRun;
             Vector3 tempSide = Vector3.Cross(Vector3.up, wr._wallNormal);
-            Quaternion flipRot = Quaternion.FromToRotation(Vector3.Reflect(bodyDirection.rotation * Vector3.forward, wr._wallNormal), bodyDirection.rotation * Vector3.forward);
-            desiRotation = frictionAngDeflect() * flipRot * Quaternion.FromToRotation(Vector3.up, wr._wallNormal)  * Quaternion.AngleAxis(angle_WallRunDwn-90, tempSide) * bodyDirection.rotation;
+            Quaternion wallTilt = Quaternion.AngleAxis(angle_WallRunDwn-90, tempSide);
+
+            desiRotation = ResistAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * wallTilt * bodyDirection.rotation;
             movementForces(1);
             angularResistance();
             //add camera restrictions#
@@ -155,7 +167,9 @@ public class MainRagdollHandeler : PhysicsBody
             spdMult_ang = speedMult_WallRun;
             angFriction = friction_WallRun;
             Vector3 tempForward = Vector3.Cross(Vector3.up, wr._wallNormal);
-            desiRotation = frictionAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * Quaternion.AngleAxis(angle_WallRun-90, tempForward) * bodyDirection.rotation;
+            Quaternion wallTilt = Quaternion.AngleAxis(angle_WallRun-90, tempForward);
+
+            desiRotation = ResistAngDeflect() * Quaternion.FromToRotation(Vector3.up, wr._wallNormal) * wallTilt * bodyDirection.rotation;
             movementForces(1);
             angularResistance();
         }
@@ -167,15 +181,17 @@ public class MainRagdollHandeler : PhysicsBody
         //
         else if (sm.CurrentStateKey == PlayerStateMachine.EMovementState.sliding)
         {
+            angFriction = friction_slide;
+            spdMult_ang = turnMult_slide;
             // possibly frictionAngDeflect() #
         }
         //
         else if (sm.CurrentStateKey == PlayerStateMachine.EMovementState.prone)
         {
             // possibly frictionAngDeflect() #
-            spdMult_ang = friction_Prone;
-            angFriction = speedMult_Prone;
-            desiRotation = Quaternion.AngleAxis(90, bodyDirection.right) * Quaternion.FromToRotation(Vector3.up, pm.slopeNormal) * bodyDirection.rotation;
+            spdMult_ang = speedMult_Prone;
+            angFriction = friction_Prone;
+            desiRotation = Quaternion.AngleAxis(90, bodyDirection.right) * Quaternion.FromToRotation(Vector3.up, pm.slopeNormal+cm.wallNormal) * bodyDirection.rotation;
             movementForces(0.6f);
             angularResistance();
         }
@@ -205,7 +221,11 @@ public class MainRagdollHandeler : PhysicsBody
                 tiltAway = Quaternion.FromToRotation(Vector3.up, WallDistanceNormal) * Quaternion.AngleAxis(activeAngle-90, normalAxis);
             }
 
-            desiRotation = frictionAngDeflect() * tiltAway * bodyDirection.rotation;
+            //tilt as result of resist
+            //Vector3 resAxis = Vector3.Cross(ResistDirection, cm.wallNormal);
+            //Quaternion resistRot = sm.resisting? Quaternion.AngleAxis( ,resAxis) : Quaternion.identity;
+
+            desiRotation = ResistAngDeflect() * tiltAway * bodyDirection.rotation;
             movementForces(1);
             //pitchForces(1);
             angularResistance();
@@ -214,39 +234,43 @@ public class MainRagdollHandeler : PhysicsBody
         else if (sm.CurrentStateKey == PlayerStateMachine.EMovementState.air)
         {
             // GeneralLegDirection 
-            spdMult_ang = baseSpdAng;
-            angFriction = 0;
+            spdMult_ang = speedMult_Air;
+            angFriction = friction_Air;
 
             Quaternion tempRot;
-            // tilt towards velocity
+            // tilt towards velocity direction
             float tempYvel = -rb.linearVelocity.y / maxYTiltSpeed;
             tempYvel = Mathf.Clamp(tempYvel, -1, 1);
             float mixDegreeRatio = yTiltIntenistyRatio.Evaluate(tempYvel);
 
-            float flatSpeed = new Vector3(rb.linearVelocity.x,0,rb.linearVelocity.z).magnitude;
+            float flatSpeed = new Vector2(rb.linearVelocity.x,rb.linearVelocity.z).magnitude;
             mixDegreeRatio *= Mathf.Clamp(Mathf.Pow(flatSpeed / maxMultSpeed, 0.5f),0,1);
-            Vector3 velCross = Vector3.Cross(rb.linearVelocity, Vector3.up); // axis to rotate around
+            Vector3 velCross = Vector3.Cross(rb.linearVelocity, Vector3.up).normalized; // axis to rotate around
             tempRot = Quaternion.AngleAxis(mixDegreeRatio * degreeMax, velCross);
+            //Debug.Log("g " + mixDegreeRatio * degreeMax);
+
+            //GeneralLegDirLength Mult by alignment
+            float generalLMult = Mathf.Lerp(minlegDirectionMult, maxlegDirectionMult, Vector3.Dot(GeneralLegDirLength, rb.linearVelocity) / velExtendDiv);
 
             // merge with GeneralLegDirection
-            Vector3 mergedDirection = tempRot * Vector3.up - GeneralLegDirection * legDirectionStrength;
+            Vector3 mergedDirection = tempRot * Vector3.up - GeneralLegDirLength * generalLMult;
 
             //apply
             tempRot = Quaternion.FromToRotation(Vector3.up, mergedDirection) * orientation.rotation;
             desiRotation = tempRot;
-            //Debug.DrawRay(rb.worldCenterOfMass, Quaternion.AngleAxis(mixDegree * degreeMax, velCross) * Vector3.up * 3, Color.maroon);
-            movementForces(0.2f);
+            //Debug.DrawRay(rb.worldCenterOfMass, mergedDirection * 3, Color.maroon, 1);
+            movementForces(0.03f);
         }
     }
 
-    private Quaternion frictionAngDeflect() 
+    private Quaternion ResistAngDeflect() 
     {
         //tilt opposite way when slowing down
-        float accFriction = hh.heatNegative.magnitude / Time.fixedDeltaTime; //a = v delta / t delta
+        float accFriction = hh.ResistForces.magnitude / rb.mass;
         float deflectionAngle = Mathf.Atan(accFriction * deflectionMult / Physics.gravity.magnitude) * Mathf.Rad2Deg;//θ = arctan(a/g)
         //deflectionAngle *= deflectionMult;
         //Debug.Log(deflectionAngle);
-        Vector3 tempAxis = Vector3.Cross(cm.wallNormal, hh.heatNegative.normalized).normalized;
+        Vector3 tempAxis = Vector3.Cross(cm.wallNormal, hh.heatFricWork.normalized).normalized;
         Quaternion deflectQuaternion = Quaternion.AngleAxis(deflectionAngle, tempAxis);
         return deflectQuaternion;
     }

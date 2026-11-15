@@ -1,6 +1,4 @@
-using System.Collections;
 using System.Collections.Generic;
-using Unity.Mathematics;
 using UnityEngine;
 
 public class RailDetectHandler : MonoBehaviour
@@ -65,12 +63,12 @@ public class RailDetectHandler : MonoBehaviour
         ColliderList.Remove(other);
         if (ColliderList.Count <= 0)
         { 
-            if (!pg.aboveRail)
+            if (!pg.AboveRail)
                 cm.EnableCol(true, pg.currentRailCol);//enable collisions between player and rail
             pg.currentRailScript = null;
             pg.currentRailCol = null;
             pg.inProximity = false;
-            pg.aboveRail = false;
+            pg.SetAboveRail(false);
         }
     }
 }

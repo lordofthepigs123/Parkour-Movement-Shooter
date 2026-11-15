@@ -6218,9 +6218,9 @@ MonoBehaviour:
   m_HandleRect: {fileID: 0}
   m_Direction: 2
   m_MinValue: 0
-  m_MaxValue: 100
+  m_MaxValue: 1
   m_WholeNumbers: 0
-  m_Value: 100
+  m_Value: 1
   m_OnValueChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -17677,6 +17677,7 @@ Transform:
   - {fileID: 1665312881}
   - {fileID: 437372329}
   - {fileID: 840139540}
+  - {fileID: 1822534886}
   - {fileID: 460129476}
   - {fileID: 1747318851}
   - {fileID: 1661959284}
@@ -22711,8 +22712,7 @@ MonoBehaviour:
   sensX: 125
   sensY: 125
   fovMult: 0.6
-  lockLerp: 20
-  bufferRotArea: 8
+  lockSpdMult: 20
   rollCurve:
     serializedVersion: 2
     m_Curve:
@@ -22746,9 +22746,41 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  correctRatioCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: -0.014028937
+      value: 0.0010684796
+      inSlope: 0.0025582525
+      outSlope: 0.0025582525
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.40457729
+    - serializedVersion: 3
+      time: 49.986332
+      value: 0.8524224
+      inSlope: 0.0012129442
+      outSlope: 0.0012129442
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.26026878
+      outWeight: 0.13082044
+    - serializedVersion: 3
+      time: 179.98866
+      value: 0.0012508754
+      inSlope: -0.017488264
+      outSlope: -0.017488264
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.05169272
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   orientation: {fileID: 2038001772}
   camHolder: {fileID: 2017107965}
-  cam: {fileID: 841594846}
   rb: {fileID: 1505481177}
   xRotation: 0
   yRotation: 0
@@ -26572,6 +26604,8 @@ MonoBehaviour:
   inputWidth: 0.6
   inputAlpha: 1
   disableIhBody: 1
+  driftSpd: 20
+  sDriftColor: {r: 0.23137257, g: 0.9372549, b: 0.5068958, a: 0}
   ih: {fileID: 1505481189}
   cm: {fileID: 1505481195}
   rb: {fileID: 1505481177}
@@ -27220,9 +27254,9 @@ MonoBehaviour:
   m_HandleRect: {fileID: 0}
   m_Direction: 2
   m_MinValue: 0
-  m_MaxValue: 100
+  m_MaxValue: 1
   m_WholeNumbers: 0
-  m_Value: 100
+  m_Value: 1
   m_OnValueChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -30017,13 +30051,14 @@ MonoBehaviour:
     m_Bits: 256
   capsuleCheckRadius: 3.5
   minCheckRadius: 0.8
-  capsuleCheckLength: 15
+  capsuleCheckLength: 19
   velRadModMax: 9
   velLengthModMax: 20
   camStrength: 18
   sphereCastRadius: 1.7
-  sphereCastLength: 16
-  rayCastLength: 16
+  sphereCastLength: 20
+  rayCastLength: 20
+  LengthCapCheck: 0
   TargetStore: []
   StateHasEnabled: 0
   rb: {fileID: 1505481177}
@@ -40287,7 +40322,7 @@ Transform:
   m_GameObject: {fileID: 1462008662}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.125, y: 0.208, z: 0.14700004}
+  m_LocalPosition: {x: -0.125, y: 0.147, z: 0.144}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -41121,6 +41156,7 @@ GameObject:
   - component: {fileID: 1505481198}
   - component: {fileID: 1505481180}
   - component: {fileID: 1505481192}
+  - component: {fileID: 1505481203}
   - component: {fileID: 1505481182}
   - component: {fileID: 1505481190}
   - component: {fileID: 1505481184}
@@ -41128,10 +41164,10 @@ GameObject:
   - component: {fileID: 1505481187}
   - component: {fileID: 1505481188}
   - component: {fileID: 1505481191}
+  - component: {fileID: 1505481200}
   - component: {fileID: 1505481194}
   - component: {fileID: 1505481196}
   - component: {fileID: 1505481197}
-  - component: {fileID: 1505481200}
   m_Layer: 3
   m_Name: Player
   m_TagString: Player
@@ -41218,6 +41254,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7dbd8beb5a486489896aa7617e4c43e2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  driftSpd: 20
+  MAXPlayerSpd: 100
   jumpForce: 4
   SPboostForce: 2.5
   exitTime: 0.4
@@ -41230,8 +41268,10 @@ MonoBehaviour:
   maxSlopeAngle: 40
   minSlopeAngle: 5
   koyoteTime: 0.25
-  canJump: 0
+  resistingAng: 84
+  resAngBuffer: 5
   slopeNormal: {x: 0, y: 0, z: 0}
+  LinearFFrictForce: {x: 0, y: 0, z: 0}
   aj: {fileID: 1693947146}
 --- !u!114 &1505481182
 MonoBehaviour:
@@ -41259,15 +41299,13 @@ MonoBehaviour:
   minAngleDif: 3
   fullAngMult: 6
   lesserAngMult: 0.6
+  torqueMult: 0.8
   wallRunStrengthMax: 5
-  maxStrengthDecay: 3
-  sideStrengthDecay: 2.2
-  dmgStrengthMult: 15
-  dmgMin: 1
-  dmgMax: 2.5
+  maxStrengthDecay: 4
   strengthRegen: 3
   strengthFuncBase: 2
-  sideToUpThold: 0.7
+  minYForceDecay: 1
+  yForceMod: 1.8
   forceUpMult: 4.8
   forceDownMult: 0.5
   forceHoriMult: 2.7
@@ -41334,7 +41372,7 @@ MonoBehaviour:
   AddUpOffsetMod: 0.5
   enterUpForce: 5
   velocityRemoverMod: 0.6
-  maxCamTilt: 6
+  camTilt: 7
   transBoostCD: 0.7
   exitWallTime: 0.4
   exitWallTimer: 0
@@ -41349,7 +41387,7 @@ MonoBehaviour:
   orientation: {fileID: 2038001772}
   left_Foot: {fileID: 1162633726}
   right_Foot: {fileID: 1162633646}
-  cam: {fileID: 841594850}
+  pc: {fileID: 841594850}
 --- !u!114 &1505481184
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -41610,7 +41648,7 @@ MonoBehaviour:
   cm: {fileID: 0}
   exitFFTime: 0.5
   enterVelBoundary: 14
-  friction_rot: 14
+  friction_rot: 100
   speedMult_rot: 0.3
   reversTime: 0.5
   reversCD: 0.8
@@ -41662,21 +41700,51 @@ MonoBehaviour:
   orientation: {fileID: 2038001772}
   playerBody: {fileID: 1683936936}
   cm: {fileID: 0}
-  rollForce: 85
+  rollForce: 50
   upForceRemMult: 0.82
   StickForce: 5
   exitTimeBase: 0.4
   maxRollTime: 0.84
   minRollTime: 0.4
   detachTime: 0.15
-  friction_slide: 50
-  turnMult_slide: 10
   resistRemovMult: 0.8
   slideFuncBase: 1.4
   slideFuncCrit: 14
   gravMult: 0.6
   slopeMult: 9
-  rollCamPull: 0.6
+  normalTiltGraph:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0.5938459
+      outSlope: 0.5938459
+      tangentMode: 34
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.5041372
+      value: 0.29937983
+      inSlope: 0.6427981
+      outSlope: 0.6427981
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.102707505
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 1.4129316
+      outSlope: 1.4129316
+      tangentMode: 34
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   moveDirection: {x: 0, y: 0, z: 0}
   rollCurve:
     serializedVersion: 2
@@ -41711,7 +41779,6 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  cc: {fileID: 1505481186}
   state: 0
 --- !u!135 &1505481193
 SphereCollider:
@@ -41777,7 +41844,6 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 384
   lockedWithRail: 0
-  aboveRail: 0
   curntDir: 0
   upSpline:
     x: 0
@@ -41818,13 +41884,83 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ae26cc6e8f9f3475ab122e8510e11b02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  contactFricEff: 1
+  heatMax: 1000
+  velDiv: 60
+  heatFricWork: {x: 0, y: 0, z: 0}
+  ResistForces: {x: 0, y: 0, z: 0}
+  FrictionNormal: {x: 0, y: 0, z: 0}
+  HHAboveRail: 0
+  heatLossMult: 40
+  velocityConvectCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: -0.00027827546
+      value: 0.9997786
+      inSlope: 0.21955632
+      outSlope: 0.21955632
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.3270142
+    - serializedVersion: 3
+      time: 0.2266473
+      value: 1.3615304
+      inSlope: 2.2325842
+      outSlope: 2.2325842
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.16862662
+    - serializedVersion: 3
+      time: 0.99983716
+      value: 3.0098019
+      inSlope: 0.47836992
+      outSlope: 0.47836992
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.37659696
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  heatAmbianceCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 36.00354
+      outSlope: 36.00354
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.36061883
+    - serializedVersion: 3
+      time: 0.06413351
+      value: 1.0073323
+      inSlope: 3.3599777
+      outSlope: 3.3599777
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.059880093
+    - serializedVersion: 3
+      time: 1
+      value: 4.831252
+      inSlope: 13.361445
+      outSlope: 13.361445
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.043329906
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   heat: 0
-  heatLossMult: 0.04
   vibrationFreq: 10
-  heatOverallMult: 0.1
-  lastPlayerVel: {x: 0, y: 0, z: 0}
   energyKenetic: 0
-  heatNegative: {x: 0, y: 0, z: 0}
   SPD_bar: {fileID: 1014729442}
   Heat_bar: {fileID: 237390518}
 --- !u!114 &1505481197
@@ -41869,7 +42005,9 @@ MonoBehaviour:
   playerBody: {fileID: 1683936936}
   cm: {fileID: 0}
   baseSpdAng: 30
-  baseFricAng: 60
+  baseFricAng: 10
+  speedMult_Air: 30
+  friction_Air: 120
   speedMult_Grind: 10
   friction_Grind: 50
   sSpeedMult_standUp: 1
@@ -41877,51 +42015,55 @@ MonoBehaviour:
   speedMult_standUp: 15
   friction_standUp: 25
   speedMult_WallRun: 2
-  friction_WallRun: 90
-  angle_WallRun: 30
+  friction_WallRun: 50
+  angle_WallRun: 25
   angle_WallRunUp: 60
   angle_WallRunDwn: 90
-  angle_WallResDwn: 30
-  speedMult_Prone: 1.2
-  friction_Prone: 7
-  maxYTiltSpeed: 8
+  angle_WallResDwn: 10
+  friction_slide: 50
+  turnMult_slide: 30
+  speedMult_Prone: 1.3
+  friction_Prone: 100
+  maxYTiltSpeed: 12
   yTiltIntenistyRatio:
     serializedVersion: 2
     m_Curve:
     - serializedVersion: 3
-      time: -0.99978817
-      value: -1.0052822
-      inSlope: 0.31811878
-      outSlope: 0.31811878
+      time: -0.9999193
+      value: -0.99923605
+      inSlope: 1.9499217
+      outSlope: 1.9499217
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
-      outWeight: 0.22878115
+      outWeight: 0.101778686
     - serializedVersion: 3
-      time: -0.035378985
-      value: 0.24812917
-      inSlope: -0.13440515
-      outSlope: -0.13440515
+      time: 0.007615596
+      value: 0.046447307
+      inSlope: 1.3877311
+      outSlope: 1.3877311
       tangentMode: 0
       weightedMode: 0
-      inWeight: 0.070142895
-      outWeight: 0.09051739
+      inWeight: 0.10463416
+      outWeight: 0.085715115
     - serializedVersion: 3
-      time: 1.0021973
+      time: 1
       value: 1
-      inSlope: 2.1338618
-      outSlope: 2.1338618
+      inSlope: 0.95152646
+      outSlope: 0.95152646
       tangentMode: 0
       weightedMode: 0
-      inWeight: 0.11899878
+      inWeight: 0.121904776
       outWeight: 0
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  maxMultSpeed: 19
-  degreeMax: 45
-  legDirectionStrength: 2
-  deflectionMult: 0.06
+  maxMultSpeed: 25
+  degreeMax: 50
+  minlegDirectionMult: 0.2
+  maxlegDirectionMult: 2.5
+  velExtendDiv: 40
+  deflectionMult: 0.12
   AngularSet: 40
   wallTiltAway:
     serializedVersion: 2
@@ -41948,8 +42090,9 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   AngularDif: 0
-  GeneralLegDirection: {x: 0, y: 0, z: 0}
+  GeneralLegDirLength: {x: 0, y: 0, z: 0}
   WallDistanceNormal: {x: 0, y: 0, z: 0}
+  ResistDirection: {x: 0, y: 0, z: 0}
   sm: {fileID: 0}
   bodyDirection: {fileID: 1656917632}
 --- !u!114 &1505481200
@@ -41980,26 +42123,34 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6d7d9255f893c4a6ca95412d8fb8d5ca, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStateMachine
-  groundDrag: 5
-  slideDrag: 0.3
-  wallRunDrag: 0.1
-  upRunDrag: 0.5
-  downRunDrag: 0.4
-  grindDrag: 0.1
   airDrag: 0.1
-  dragFF: 0.3
-  defaultMovSpeed: 7
-  proneStickForce: 40
-  proneSpeed: 4
-  proneDrag: 8
-  vdownSpeed: 2
-  vupSpeed: 5
+  groundFriction: 5
+  groundDriftF: 66
+  slideFriction: 0.3
+  slideDriftF: 1.5
+  rollFriction: 3
+  rollDriftF: 65
+  wallRunFriction: 0.1
+  wallRunDriftF: 1.5
+  upRunFriction: 0.5
+  upRunDriftF: 1
+  downRunFriction: 0.4
+  downRunDriftF: 2
+  grindFriction: 0.1
+  grindDriftF: 1
+  defaultMovSpeed: 63
+  proneSpeed: 36
+  proneFriction: 8
+  proneDriftF: 41
+  vdownSpeed: 18
+  vupSpeed: 45
   unlimited: 0
   restricted: 0
   rolling: 0
   sliding: 0
   slidingOnSlope: 0
   standingUp: 0
+  prone: 0
   freeFalling: 0
   wallRunning: 0
   wallRunningUp: 0
@@ -42014,8 +42165,25 @@ MonoBehaviour:
   grinding: 0
   inAir: 0
   exitingSlope: 0
+  resisting: 0
   standUpRatio: 0
   moveSpeed: 0
+  statFDrag: 0
+  driftFrict: 20
+  cam: {fileID: 841594846}
+--- !u!114 &1505481203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1505481176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 283def52c56f34c9a955efe97273f77c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Asm_FoundationalSystems::Prone
+  proneStickForce: 40
   cam: {fileID: 841594846}
 --- !u!1 &1508349639
 GameObject:
@@ -43595,7 +43763,7 @@ Transform:
   m_GameObject: {fileID: 1562150263}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.125, y: 0.264, z: 0.329}
+  m_LocalPosition: {x: 0.125, y: 0.193, z: 0.242}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -45739,7 +45907,6 @@ MonoBehaviour:
   forwardExtraBuf: 0.25
   orientation: {fileID: 2038001772}
   player: {fileID: 1505481179}
-  rb: {fileID: 1505481177}
 --- !u!1 &1657345044
 GameObject:
   m_ObjectHideFlags: 0
@@ -50754,6 +50921,117 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1818451836}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1822534885
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1822534886}
+  - component: {fileID: 1822534889}
+  - component: {fileID: 1822534888}
+  - component: {fileID: 1822534887}
+  m_Layer: 8
+  m_Name: Wall (4)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1822534886
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1822534885}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.5, y: 0.5, z: 0.5, w: 0.5}
+  m_LocalPosition: {x: -27.530113, y: 9.4, z: -107.99999}
+  m_LocalScale: {x: 17.000122, y: 0.10000002, z: 68.00019}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 617181722}
+  m_LocalEulerAnglesHint: {x: 0, y: 90, z: 90}
+--- !u!65 &1822534887
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1822534885}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!23 &1822534888
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1822534885}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: c181c23a6120fbe4aadd5bb53a58dd78, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &1822534889
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1822534885}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1 &1822670890
 GameObject:
@@ -58786,9 +59064,9 @@ MonoBehaviour:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0.027038574
-      inSlope: 2.8561363
-      outSlope: 2.8561363
+      value: 0.07025398
+      inSlope: 2.6823468
+      outSlope: 2.6823468
       tangentMode: 34
       weightedMode: 0
       inWeight: 0
@@ -58852,7 +59130,6 @@ MonoBehaviour:
   _wallRayVelMult: 0.4
   _transRatioMod: 0.8
   _wallStrideRatioMod: 0.5
-  _placeOffsetDis: 0.1
   _resetDur: 0.4
   _resetDurMod: 1.3
   _ikEnterDur: 0.4
@@ -59021,9 +59298,16 @@ MonoBehaviour:
   _maxAngleChange: 35
   _breakMult: 8
   _rayNormalFac: 0.4
-  _rayNWallFac: 2
+  _rayUpWallFac: 2
+  _rayHorWallFac: 0.8
+  _rayDwnWallFac: 0.4
   _slopeLowerMax: 0.22
-  _footLength: 0.21
+  _footRadius: {x: 0.08, y: 0.1, z: 0.18}
+  _firstLength: 0.95
+  _secondLength: 0.88
+  _footSpdMult: 15
+  _overrideAngle: 45
+  _resBuffer: 5
   _fd: {fileID: 2107742748}
   _airPosLerpCurve:
     serializedVersion: 2
@@ -59039,7 +59323,7 @@ MonoBehaviour:
       outWeight: 0.43259236
     - serializedVersion: 3
       time: 0.0251761
-      value: 0.6672336
+      value: 2.4959588
       inSlope: 2.2708473
       outSlope: 2.2708473
       tangentMode: 0
@@ -59048,7 +59332,7 @@ MonoBehaviour:
       outWeight: 0.13488987
     - serializedVersion: 3
       time: 0.37814596
-      value: 1.113806
+      value: 3.3061044
       inSlope: 4.192838
       outSlope: 4.192838
       tangentMode: 0
@@ -59056,8 +59340,8 @@ MonoBehaviour:
       inWeight: 0.2765266
       outWeight: 0.05288466
     - serializedVersion: 3
-      time: 1.0006694
-      value: 2.035637
+      time: 1.0001811
+      value: 4.9863334
       inSlope: 0.051335774
       outSlope: 0.051335774
       tangentMode: 0
@@ -59080,27 +59364,38 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0.10021644
     - serializedVersion: 3
-      time: 0.43860394
-      value: 0.89313585
-      inSlope: -0.33828434
-      outSlope: -0.33828434
+      time: 0.3448715
+      value: 0.8292277
+      inSlope: -0.8308813
+      outSlope: -0.8308813
       tangentMode: 0
       weightedMode: 0
       inWeight: 0.12959118
-      outWeight: 0.059752624
+      outWeight: 0.2526537
+    - serializedVersion: 3
+      time: 0.55280614
+      value: 0.2659502
+      inSlope: -1.7869482
+      outSlope: -1.7869482
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.08072848
     - serializedVersion: 3
       time: 1.0003779
       value: 0.000036979094
-      inSlope: -1.8023871
-      outSlope: -1.8023871
+      inSlope: -0.35732794
+      outSlope: -0.35732794
       tangentMode: 0
       weightedMode: 0
-      inWeight: 0.04695184
+      inWeight: 0.14561099
       outWeight: 0
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  _timeCap: 2
+  _timeCap: 1
+  _timeDisRatio: 0.6
+  _unAproachMult: 2
   _airRotLerpMult: 6
   _airHipMaxRepelDis: 0.2
   _airHipRepelMult: 4

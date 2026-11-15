@@ -54,7 +54,7 @@ public class FootDetectManager : MonoBehaviour
 
         _tracking = true;
         _trackDot = Vector3.Dot(rb.linearVelocity.normalized, (avgPoint - _detector.position).normalized);
-        Debug.DrawRay(_detector.position,avgPoint - _detector.position,Color.black);
+        //Debug.DrawRay(_detector.position,avgPoint - _detector.position,Color.black);
         _trackPoint = avgPoint; // #
     }
 }

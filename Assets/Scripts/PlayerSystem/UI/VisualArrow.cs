@@ -1,4 +1,3 @@
-using Unity.Mathematics;
 using UnityEngine;
 
 public class VisualArrow : MonoBehaviour
@@ -17,8 +16,12 @@ public class VisualArrow : MonoBehaviour
     [SerializeField] float inputWidth;
     [SerializeField] float inputAlpha;
     [SerializeField] bool disableIhBody;
+    [SerializeField] float driftSpd;
+    [SerializeField] Color sDriftColor;
     private float scurrentStrech;
     private float calcLower;
+    private Color ogColor;
+    private Color sColor;
 
     [Header("Components")]
     [SerializeField] InputHandler ih;
@@ -44,14 +47,22 @@ public class VisualArrow : MonoBehaviour
         sheadRend = sarrowHead.GetComponent<Renderer>();
         ibodyRend = iarrowBody.GetComponent<Renderer>();
         iheadRend = iarrowHead.GetComponent<Renderer>();
+
+        ogColor = sbodyRend.material.color;
     }
 
     private void Update()
     {
-        rotateScale();
+        DriftColor();
+        RotateScale();
     }
 
-    private void rotateScale()
+    private void DriftColor()
+    {
+        sColor = rb.linearVelocity.magnitude < driftSpd? ogColor : sDriftColor;
+    }
+
+    private void RotateScale()
     {
         //blue speed arrow
         //apply rotation
@@ -76,8 +87,7 @@ public class VisualArrow : MonoBehaviour
 
         //render transparent
         float ratio = Mathf.Pow(scurrentStrech / maxStrech * sarrowAlphaMax, sarrowAlphaMult);
-        Color objectColor = sbodyRend.material.color;
-        Color newColor = new Color(objectColor.r, objectColor.g, objectColor.b, ratio);
+        Color newColor = new Color(sColor.r, sColor.g, sColor.b, ratio);
         sbodyRend.material.color = newColor;
         sheadRend.material.color = newColor;
 
@@ -107,7 +117,7 @@ public class VisualArrow : MonoBehaviour
 
         //render transparent
         ratio = inputStrech * inputAlpha;
-        objectColor = ibodyRend.material.color;
+        Color objectColor = ibodyRend.material.color;
         newColor = new Color(objectColor.r, objectColor.g, objectColor.b, ratio);
         iheadRend.material.color = newColor;
 

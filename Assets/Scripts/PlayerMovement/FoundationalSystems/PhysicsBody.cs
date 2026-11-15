@@ -1,4 +1,3 @@
-using Unity.Mathematics;
 using UnityEngine;
 
 public class PhysicsBody : MonoBehaviour
@@ -214,7 +213,7 @@ public class PhysicsBody : MonoBehaviour
     protected void angularResistance()
     {
         //spin drag
-        Vector3 tempDrag = -rb.angularVelocity * (2 / (1 + math.pow(1.02f, -angFriction/100)) - 1); // 2 / (1 + d ^ (-k)) - 1
+        Vector3 tempDrag = -rb.angularVelocity * angFriction * Time.deltaTime;
         if (!float.IsNaN(tempDrag.x))
             rb.AddTorque(tempDrag, ForceMode.Force);
     }

@@ -55,18 +55,21 @@ public class LegStepState : LegState
             return thisEState.AirSearch;
         }
 
+        if (Co.Sm.resisting)
+        {
+            return thisEState.Resist;
+        }
+
         bool fullCycle = LContext.ActiveRatio > Co.MinCompleteRatio;
         bool hitStepPointValid = LContext.StepCol != null;
         if (fullCycle && hitStepPointValid)
         {
             //home in on contact position, frozen
-            float tempMod = Co.Eism.CurrentStateKey == EEnviroment.Wall? Co.RayNWallFac : Co.RayNormalFac;
-            Vector3 footNormal = BlendDotPowVec(LContext.ThisStepNormal, Co.RootTransform.up, tempMod);
+            Vector3 footNormal = LContext.BlendBoolNormal(LContext.ThisStepNormal, Co.RootTransform.up);
 
             //lock in to final pos and rot
-            LContext.StridePos = LContext.StepPos + (1 - Vector3.Dot(LContext.ThisLegNormal, footNormal)) * Co.FootLength * LContext.ThisLegNormal; // anti clip rise
-
             LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up,footNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
+            LContext.StridePos = LContext.StepPos + CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegNormal); // anti clip rise
             SetIkTarget(LContext.StridePos, LContext.StrideRotation); //#
             HoldIkTarget();
             return thisEState.Search;
@@ -125,20 +128,19 @@ public class LegStepState : LegState
         }
 
         Vector3 transitionNormal = Vector3.Lerp(LContext.StartNormal, LContext.ThisStepNormal, LContext.ActiveRatio).normalized; // Lerped normal between start surface and final
-        float tempMod = Co.Eism.CurrentStateKey == EEnviroment.Wall? Co.RayNWallFac : Co.RayNormalFac;
-        Vector3 footNormal = BlendDotPowVec(transitionNormal, Co.RootTransform.up, tempMod);
+        Vector3 footNormal = LContext.BlendBoolNormal(transitionNormal, Co.RootTransform.up);
+
+        float footRotAngle = Co.FootRotCurve.Evaluate(LContext.ActiveRatio) * 90 * Co.FootLiftMult; // scale rotation magnitude based on foot lift mult
+        LContext.StrideRotation = Quaternion.AngleAxis(footRotAngle, Vector3.right) * Quaternion.FromToRotation(Vector3.up, footNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
 
         //calc animation graph forward stride progress horizontal
         float horizontalPosRatio = Co.StrideCurve.Evaluate(LContext.ActiveRatio);
         //calc animation graph height
         float normalMult = Co.StrideHeightCurve.Evaluate(LContext.ActiveRatio);
-        Vector3 normalAdd = Co.FootLiftMult * normalMult * footNormal + (1 - Vector3.Dot(LContext.ThisLegNormal, footNormal)) * Co.FootLength * LContext.ThisLegNormal; // anti clip rise
+        Vector3 normalAdd = Co.FootLiftMult * normalMult * footNormal + CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegNormal); // anti clip rise
 
         Vector3 toStepDif = LContext.StepPos - LContext.StartPos;
         LContext.StridePos = LContext.StartPos + toStepDif * horizontalPosRatio + normalAdd;
         //Debug.DrawRay(LContext.StridePos, Vector3.up * 2, Color.green);
-
-        float footRotAngle = Co.FootRotCurve.Evaluate(LContext.ActiveRatio) * 90 * Co.FootLiftMult; // scale rotation magnitude based on foot lift mult
-        LContext.StrideRotation = Quaternion.AngleAxis(footRotAngle, Vector3.right) * Quaternion.FromToRotation(Vector3.up, footNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
     }
 }
