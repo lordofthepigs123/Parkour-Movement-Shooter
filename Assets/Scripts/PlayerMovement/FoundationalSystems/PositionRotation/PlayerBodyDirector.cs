@@ -30,7 +30,7 @@ public class PlayerBodyDirector : MonoBehaviour
         //blend between velocity dir (flipped) and orientation
         Vector3 upDir;
         if (cm.TouchingWall) 
-            upDir = cm.wallNormal;
+            upDir = cm.SurfaceNormal;
         else
             upDir = player.up;
         Vector3 faceDir = Vector3.ProjectOnPlane(rb.linearVelocity, upDir).normalized;

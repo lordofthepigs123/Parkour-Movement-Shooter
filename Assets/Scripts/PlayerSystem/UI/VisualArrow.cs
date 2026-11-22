@@ -96,7 +96,7 @@ public class VisualArrow : MonoBehaviour
         Vector3 inputs = ih.baseInputDir;
         if (cm.TouchingSurface)
         {
-            inputs = ih.PlaneTwistDir(cm.wallNormal, ih.baseInputDir);
+            inputs = ih.PlaneTwistDir(cm.SurfaceNormal, ih.baseInputDir);
         }
 
         Quaternion rot = Quaternion.FromToRotation(Vector3.forward, inputs);

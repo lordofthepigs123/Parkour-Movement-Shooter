@@ -16,6 +16,9 @@ public class WallRunning : MonoBehaviour
     [Header("Constants")]
     [SerializeField] float enterTime;//bounce time
     [SerializeField] float velDelayTime;//bounce time
+    public float exitWallTime;
+    [SerializeField] private float camTilt;
+    [SerializeField] private float transBoostCD;
     [SerializeField] float wallStickForce; // stick when 90 degrees
     [SerializeField] float minAngleDif;
     [SerializeField] float fullAngMult;
@@ -56,9 +59,6 @@ public class WallRunning : MonoBehaviour
     [SerializeField] [Range(0,1)] float velocityRemoverMod;
 
     [Header("other")]
-    [SerializeField] private float camTilt;
-    [SerializeField] private float transBoostCD;
-    [HideInInspector] public float exitWallTime;
     [HideInInspector] public float exitWallTimer;
     [HideInInspector] public bool bounce;
     [SerializeField] private float wallRunStrength;
@@ -172,7 +172,7 @@ public class WallRunning : MonoBehaviour
         if (cm.TouchingWall)
         {
             proximWall = true;
-            _wallNormal = cm.wallNormal;
+            _wallNormal = cm.SurfaceNormal;
             hittingWall = false;
             return;
         }
@@ -244,7 +244,7 @@ public class WallRunning : MonoBehaviour
         inputAlgn = Vector3.Angle(inputDir, Vector3.ProjectOnPlane(_wallNormal, Vector3.up)) / 90 - 1; // angle ratio -1 (away, down) to 1 (towards, up)
         wallVel = Vector3.ProjectOnPlane(rb.linearVelocity, _wallNormal);
         float velDot = Vector3.Dot(orientation.forward, wallVel);
-        oriDot = Vector3.Dot(wallVel.normalized, cm.tangentWall) * Mathf.Abs(velDot) / velDot; // dot of input to wall velocity
+        oriDot = Vector3.Dot(wallVel.normalized, cm.TangentWall) * Mathf.Abs(velDot) / velDot; // dot of input to wall velocity
     }
 
     private void StateMachine()
@@ -259,7 +259,7 @@ public class WallRunning : MonoBehaviour
         inputDir = ih.baseInputDir;
 
         //transition
-        bool currentVelPass = Vector3.Project(lastVel,Vector3.ProjectOnPlane(-cm.transNewNormal,lastNormal).normalized).magnitude > minTransVel;
+        bool currentVelPass = Vector3.Project(lastVel,Vector3.ProjectOnPlane(-cm.TransNewNormal,lastNormal).normalized).magnitude > minTransVel;
         transition = cm.MultiContact && currentVelPass;
         
         if (state == WallState.neutral)
@@ -366,10 +366,10 @@ public class WallRunning : MonoBehaviour
 
         lastWallVel = Vector3.ProjectOnPlane(lastVel, _wallNormal); // project last velocity onto wall
 
-        bool wallNormaled = cm.wallNormal != Vector3.zero;
+        bool wallNormaled = cm.SurfaceNormal != Vector3.zero;
 
         // Entering wall run and changing between wall states
-        float tempAngle = 90 - Vector3.Angle(lastWallVel, cm.upWall); // negative is down
+        float tempAngle = 90 - Vector3.Angle(lastWallVel, cm.UpWall); // negative is down
         float extraAng = stateBoundBuffers;
         if (state == WallState.idle) // first enter
             extraAng = 0;
@@ -472,7 +472,7 @@ public class WallRunning : MonoBehaviour
         sm.wallRunningUp = false;
         sm.wallRunning = false;
 
-        pc.RemoveTilt(GetHashCode());
+        pc.RemoveTilt(this);
     }
 
     private void StartUpRun()
@@ -506,7 +506,7 @@ public class WallRunning : MonoBehaviour
 
         // resistance
         Vector3 netResist;
-        Vector3 velVert = Vector3.Project(rb.linearVelocity, cm.upWall);
+        Vector3 velVert = Vector3.Project(rb.linearVelocity, cm.UpWall);
         float velAng = 1 - Vector3.Angle(wallInputDir, velVert.normalized)/90;
         // resistance vertical
         float drag = dragUpWall;
@@ -517,7 +517,7 @@ public class WallRunning : MonoBehaviour
         applyDragMult = (velAng < 0) ? velAng : modApply;
         netResist = drag * applyDragMult * (Mathf.Pow(velVert.magnitude, 2) + dragMinimumMult) * velVert.normalized;
 
-        Vector3 velHori = Vector3.Project(rb.linearVelocity, cm.tangentWall);
+        Vector3 velHori = Vector3.Project(rb.linearVelocity, cm.TangentWall);
         velAng = 1 - Vector3.Angle(wallInputDir, velHori.normalized)/90;
         applyDragMult = (velAng < 0) ? velAng : modApply;
         // resistance horizontal
@@ -533,11 +533,11 @@ public class WallRunning : MonoBehaviour
         if (wallInputDir.magnitude == 0)
             upAng = 0;
         else
-            upAng = 1 - Vector3.Angle(wallInputDir, cm.upWall)/90;
+            upAng = 1 - Vector3.Angle(wallInputDir, cm.UpWall)/90;
 
         //gravity reduc
         float forceMult = gravMult.Evaluate(upAng);
-        netForce += resultingStrengthMult * gravityCounterForce * forceMult * cm.upWall;
+        netForce += resultingStrengthMult * gravityCounterForce * forceMult * cm.UpWall;
 
         // wall run force
         float strechAlgn = inputAlgn * Mathf.PI / 2;
@@ -547,7 +547,7 @@ public class WallRunning : MonoBehaviour
         else
             totalMult += Mathf.Sin(strechAlgn) * forceUpMult;
         float sqeezeAng = upAng * Mathf.Pow(Mathf.Abs(upAng), squashUpMod - 1);
-        Vector3 squeezedDir = (wallInputDir + sqeezeAng * squashMult * cm.upWall).normalized; // blend in more up dir when input near up etc
+        Vector3 squeezedDir = (wallInputDir + sqeezeAng * squashMult * cm.UpWall).normalized; // blend in more up dir when input near up etc
         netForce += squeezedDir * resultingStrengthMult * totalMult;
 
         //apply
@@ -619,9 +619,8 @@ public class WallRunning : MonoBehaviour
         rb.AddForce(forceToApply, ForceMode.Impulse);
     }
 
-    private void ExitWall()
+    public void ExitWall()
     {
-        Debug.Log("exitWall");
         state = WallState.exitingWall;
         exitingWall = true;
         exitWallTimer = exitWallTime;
@@ -649,7 +648,7 @@ public class WallRunning : MonoBehaviour
         bool backF = Vector2.Dot(new Vector2(lastVel.x,lastVel.z), new Vector2(tempDir.x,tempDir.z)) < 0;
         if (backF)
         {
-            applyForce = Vector3.ProjectOnPlane(applyForce,cm.tangentWall);
+            applyForce = Vector3.ProjectOnPlane(applyForce,cm.TangentWall);
         }
 
         applyForce *= resultingStrengthMult;
@@ -681,11 +680,11 @@ public class WallRunning : MonoBehaviour
         netForce -= Vector3.ProjectOnPlane(lastVel.normalized * delMult, _boostNormal);//remove some of other velocities
         //Debug.DrawRay(transform.position, subtract, Color.blue, 3);
         netForce += _boostDir * delForce.magnitude;//boost from removed velocity
-        Vector3 flatLastVel = Vector3.ProjectOnPlane(lastVel, cm.upWall);
+        Vector3 flatLastVel = Vector3.ProjectOnPlane(lastVel, cm.UpWall);
         //The more misaligned the enter velocity from the wall normal, sideways(high scaling) and vertically(low scaling) -> 0
         float additionalMult = Mathf.Pow(Vector3.Angle(flatLastVel, _boostNormal)/180,AddUpMod); // 1 - 0
         additionalMult *= Mathf.Pow(1 - Vector3.Angle(lastVel, flatLastVel)/180,AddUpOffsetMod); // 1 - 0
-        netForce += additionalMult * enterUpForce * cm.upWall; // additional up force
+        netForce += additionalMult * enterUpForce * cm.UpWall; // additional up force
         return netForce;
     }
 
@@ -709,7 +708,7 @@ public class WallRunning : MonoBehaviour
         canTransBoost = false;
         StartCoroutine(ResetTransitionBoost());
 
-        Vector3 boostNormal = cm.transNewNormal;
+        Vector3 boostNormal = cm.TransNewNormal;
 
         //Calc transition Dir to not be towards last wall
         Vector3 transLastIDir = ih.lastInputDir;
@@ -749,7 +748,7 @@ public class WallRunning : MonoBehaviour
     {
         Vector3 tempTangent = Vector3.Cross(Vector3.up, _wallNormal);
         Vector3 newAxis = Quaternion.AngleAxis(camTilt, tempTangent) * Vector3.up;
-        pc.DoTilt(newAxis, 1, GetHashCode());
+        pc.DoTilt(newAxis, 1, this);
     }
     
 }

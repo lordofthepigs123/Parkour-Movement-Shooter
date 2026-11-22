@@ -191,7 +191,7 @@ public class MainRagdollHandeler : PhysicsBody
             // possibly frictionAngDeflect() #
             spdMult_ang = speedMult_Prone;
             angFriction = friction_Prone;
-            desiRotation = Quaternion.AngleAxis(90, bodyDirection.right) * Quaternion.FromToRotation(Vector3.up, pm.slopeNormal+cm.wallNormal) * bodyDirection.rotation;
+            desiRotation = Quaternion.AngleAxis(90, bodyDirection.right) * Quaternion.FromToRotation(Vector3.up, pm.slopeNormal+cm.SurfaceNormal) * bodyDirection.rotation;
             movementForces(0.6f);
             angularResistance();
         }
@@ -270,7 +270,7 @@ public class MainRagdollHandeler : PhysicsBody
         float deflectionAngle = Mathf.Atan(accFriction * deflectionMult / Physics.gravity.magnitude) * Mathf.Rad2Deg;//θ = arctan(a/g)
         //deflectionAngle *= deflectionMult;
         //Debug.Log(deflectionAngle);
-        Vector3 tempAxis = Vector3.Cross(cm.wallNormal, hh.heatFricWork.normalized).normalized;
+        Vector3 tempAxis = Vector3.Cross(cm.SurfaceNormal, hh.heatFricWork.normalized).normalized;
         Quaternion deflectQuaternion = Quaternion.AngleAxis(deflectionAngle, tempAxis);
         return deflectQuaternion;
     }

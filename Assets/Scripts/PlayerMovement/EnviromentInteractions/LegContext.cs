@@ -53,7 +53,7 @@ public class LegContext
     public Vector3 StartNormal; //foot position at stride start
     public Vector3 RayDirNormal; //direction used for raycast check step position, blend between currentNormal and root.up
     public bool StrideInAir;
-    public bool StrideOnWall;
+    public bool StrideOnTransition;
     public Vector3 LockedPosition; //target postion on current frame
     public Quaternion LockedRotation;
     public enum FrontLeg
@@ -76,12 +76,19 @@ public class LegContext
         return total;
     }
 
-    public void FindFootNormal(Vector3 RayDir)
+    public void FindFootNormal(Vector3 RayDir) // make sure to run InstantIkTarget() before using ThisIkConstraint.data.tip.position
     {
-        RaycastHit temp = GetStepPointRaycast(WaistToDownDist * RayDir.normalized, ThisIkConstraint.data.tip.position);
-        Context.StrideNormal[Side] = temp.normal; // zero if no hit
-        ThisLegPoint = temp.point; // zero if no hit
-        RayDirNormal = -BlendBoolNormal(temp.normal, Context.RootTransform.up);
+        RaycastHit temp = Context.PointRaycast(WaistToDownDist * RayDir.normalized, ThisIkConstraint.data.tip.position);
+        if (temp.normal == Vector3.zero) // redo if fail
+            temp = Context.PointSpherecast(WaistToDownDist * RayDir.normalized, ThisIkConstraint.data.tip.position, Context.FootNormalSphereRad);
+        Context.StrideNormal[Side] = temp.normal; // zero if still no hit
+        ThisLegPoint = temp.point; // zero if still no hit
+        RayDirNormal = -BlendBoolNormal(temp.normal, Context.RootBodyTransform.up);
+    }
+
+    public Vector3 FindRayDirGeneric()
+    {
+        return -Context.RootBodyTransform.up - Context.Cm.SurfaceNormal * 2;
     }
 
     public Vector3 BlendBoolNormal(Vector3 from, Vector3 to)
@@ -108,16 +115,9 @@ public class LegContext
     public Vector3 LegRootToGround()
     {
         //displacement between direct tracking pos below hips and hips
-        RaycastHit temp = GetStepPointRaycast(WaistToDownDist * RayDirNormal, ThisLegTransform.position);
+        RaycastHit temp = Context.PointRaycast(WaistToDownDist * RayDirNormal, ThisLegTransform.position);
         Vector3 tempDif = temp.point - ThisLegTransform.position;
         return tempDif;
-    }
-
-    public RaycastHit GetStepPointRaycast(Vector3 checkDirLength, Vector3 checkPosition) //single foot ray check
-    {
-        RaycastHit pointHit;
-        Physics.Raycast(checkPosition, checkDirLength, out pointHit, checkDirLength.magnitude, Context.GroundLayer);
-        return pointHit;
     }
 
     public Vector3 PointOnGround(Vector3 point)
@@ -130,7 +130,7 @@ public class LegContext
     public float DistanceToCenterFlat(Vector3 center, Vector3 reference)
     {
         //when center behind is negative, infront positive
-        Vector3 velNormal = Vector3.ProjectOnPlane(Context.Rb.linearVelocity + Context.RootTransform.forward * 0.1f, ThisLegNormal).normalized;
+        Vector3 velNormal = Vector3.ProjectOnPlane(Context.Rb.linearVelocity + Context.RootBodyTransform.forward * 0.1f, ThisLegNormal).normalized;
         Vector3 distance = center - reference;
         Vector3 flatDis = Vector3.ProjectOnPlane(distance, ThisLegNormal);
         float sign = Vector3.Dot(velNormal, Vector3.Project(distance.normalized,velNormal).normalized);
@@ -158,9 +158,9 @@ public class LegContext
     public void RotationAdjust()
     {
         // move the set reference positions for start of stride when turning camera to remain behind camera
-        Quaternion adjustRot = Quaternion.FromToRotation(Vector3.ProjectOnPlane(Context.LastRootDir, StartNormal), Vector3.ProjectOnPlane(Context.RootTransform.forward, StartNormal));
-        ReferencePos = RotateAroundPoint(ReferencePos, Context.RootTransform.position, adjustRot);
-        StartPos = RotateAroundPoint(StartPos, Context.RootTransform.position, adjustRot);
+        Quaternion adjustRot = Quaternion.FromToRotation(Vector3.ProjectOnPlane(Context.LastRootDir, StartNormal), Vector3.ProjectOnPlane(Context.RootBodyTransform.forward, StartNormal));
+        ReferencePos = RotateAroundPoint(ReferencePos, Context.RootBodyTransform.position, adjustRot);
+        StartPos = RotateAroundPoint(StartPos, Context.RootBodyTransform.position, adjustRot);
     }
 
     public Vector3 RotateAroundPoint(Vector3 point, Vector3 pivot, Quaternion rotation)

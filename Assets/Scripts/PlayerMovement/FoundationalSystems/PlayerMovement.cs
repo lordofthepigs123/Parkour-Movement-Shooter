@@ -119,7 +119,7 @@ public class PlayerMovement : MonoBehaviour
     {
         moveDirection = ih.baseInputDir;
         if (cm.TouchingSurface)
-            moveDirection = ih.PlaneTwistDir(cm.wallNormal, ih.baseInputDir);
+            moveDirection = ih.PlaneTwistDir(cm.SurfaceNormal, ih.baseInputDir);
 
         if (OnSlope() && !sm.exitingSlope)
         {
@@ -148,7 +148,7 @@ public class PlayerMovement : MonoBehaviour
         if (sm.wallRunningUp || sm.wallRunningDown)
         {
             //quick strafe/adjust movement side ways when wall run up/down
-            Vector3 applyForce = moveSpeed * Vector3.Project(moveDirection, cm.tangentWall);
+            Vector3 applyForce = moveSpeed * Vector3.Project(moveDirection, cm.TangentWall);
             rb.AddForce(applyForce, ForceMode.Force);
             hh.AddContactFrictionForce(applyForce);
             return;
@@ -181,10 +181,10 @@ public class PlayerMovement : MonoBehaviour
         }
         if (rb.angularVelocity.magnitude > minAngVel)
         {
-            float push = getAngularPush(cm.wallNormal, -transform.up, cm.lowesPoint) * angBoostMult;
+            float push = getAngularPush(cm.SurfaceNormal, -transform.up, cm.LowesPoint) * angBoostMult;
             //Debug.Log(push);
             push = maxAngBoost * (1 - Mathf.Pow((float)System.Math.E, -push / maxAngBoost)); // slow as aproach max
-            netforce += cm.wallNormal * push;
+            netforce += cm.SurfaceNormal * push;
         }
         if (!float.IsNaN(netforce.x))
             rb.AddForce(netforce, ForceMode.Impulse);
@@ -220,7 +220,7 @@ public class PlayerMovement : MonoBehaviour
     private float getAngularPush(Vector3 normal, Vector3 contactLength, Vector3 contact)
     {
         Vector3 diff = rb.position - contact;
-        float size = cm.activeCol.bounds.size.y / 2;
+        float size = cm.ActiveColRef.bounds.size.y / 2;
         float travelDis = (Vector3.Project(diff, normal) - normal * size).magnitude;// get distance between wall and rb center then compare to fully straightened radius
         travelDis = Mathf.Clamp(travelDis, 0, size);
         Vector3 projectAng = Vector3.ProjectOnPlane(rb.angularVelocity, normal);
@@ -253,9 +253,11 @@ public class PlayerMovement : MonoBehaviour
         {
             fDrifting = false;
             applyForce += -sm.statFDrag * rb.linearVelocity; // scales with spd
+            //Debug.DrawRay(rb.worldCenterOfMass + Vector3.up, (-sm.statFDrag * rb.linearVelocity) * 0.04f, Color.blue);
         }
         applyForce *= rb.mass;
-        rb.AddForce(applyForce);
+        rb.AddForce(applyForce, ForceMode.Force);
+        //Debug.DrawRay(rb.worldCenterOfMass + Vector3.up, applyForce * 0.04f, Color.darkOrange);
 
         LinearFFrictForce = applyForce;//setup resist calculations
     }
@@ -266,7 +268,7 @@ public class PlayerMovement : MonoBehaviour
         if (moveDirection.magnitude != 0)
         {
             float switchAngle = resistingAng + (sm.resisting? 1 : -1) * resAngBuffer;
-            float resAngle = Vector3.Angle(moveDirection, -Vector3.ProjectOnPlane(rb.linearVelocity, cm.wallNormal));//find angle between input and -flatVel
+            float resAngle = Vector3.Angle(moveDirection, -Vector3.ProjectOnPlane(rb.linearVelocity, cm.SurfaceNormal));//find angle between input and -flatVel
             reverseAlign = resAngle < switchAngle;
         }
         else

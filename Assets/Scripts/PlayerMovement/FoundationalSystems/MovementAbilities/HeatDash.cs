@@ -112,7 +112,7 @@ public class HeatDash : MonoBehaviour
             tempVel.y = 0;
         Vector3 boostForce = tempVel * (1 - dashTimer / dashTime); // increase adjust force as reach end of dash
         rb.AddForce(boostForce, ForceMode.Force);
-        Debug.DrawRay(transform.position,boostForce,Color.orange,2);
+        //Debug.DrawRay(transform.position,boostForce,Color.orange,2);
     }
 
     private void exitDash()

@@ -174,7 +174,6 @@ public class PhysicsBody : MonoBehaviour
 
         //AddForce
         rb.AddForce(applyForce, ForceMode.Force);
-        //Debug.DrawRay(transform.position, applyForce * 2, Color.darkOrange, 3);
 
         //resulting torque
         resistanceCalc(resistancePercent);
@@ -330,11 +329,11 @@ public class PhysicsBody : MonoBehaviour
 
     protected Vector3 CollisionForces()
     {
-        if (cm.colTorque.magnitude == 0) return Vector3.zero;
+        if (cm.ColTorque.magnitude == 0) return Vector3.zero;
 
-        Vector3 adjustAVel = rb.angularVelocity / (cm.colTorque.magnitude * Time.fixedDeltaTime);
-        float tempDot = Vector3.Dot(adjustAVel, cm.colTorque.normalized);
+        Vector3 adjustAVel = rb.angularVelocity / (cm.ColTorque.magnitude * Time.fixedDeltaTime);
+        float tempDot = Vector3.Dot(adjustAVel, cm.ColTorque.normalized);
         float tempMult = Mathf.Clamp(tempDot, 0, 1);// multiplier 0 - 1 
-        return -cm.colTorque * tempMult;
+        return -cm.ColTorque * tempMult;
     }
 }

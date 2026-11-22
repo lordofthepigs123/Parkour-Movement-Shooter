@@ -24,29 +24,7 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         prone,
         air
     }
-    
-    [Header("Adjustable Variables")]
-    [SerializeField] float airDrag;
-    [SerializeField] float groundFriction;
-    [SerializeField] float groundDriftF;
-    [SerializeField] float slideFriction;
-    [SerializeField] float slideDriftF;
-    [SerializeField] float rollFriction;
-    [SerializeField] float rollDriftF;
-    [SerializeField] float wallRunFriction;
-    [SerializeField] float wallRunDriftF;
-    [SerializeField] float upRunFriction;
-    [SerializeField] float upRunDriftF;
-    [SerializeField] float downRunFriction;
-    [SerializeField] float downRunDriftF;
-    [SerializeField] float grindFriction;
-    [SerializeField] float grindDriftF;
-    [SerializeField] float defaultMovSpeed;
-    [SerializeField] float proneSpeed;
-    [SerializeField] float proneFriction;
-    [SerializeField] float proneDriftF;
-    [SerializeField] float vdownSpeed;
-    [SerializeField] float vupSpeed;
+    [SerializeField] PlayerMovementSSettings _settings = new PlayerMovementSSettings();
 
     [Header("State Variables")]
     public bool unlimited;
@@ -78,6 +56,7 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
     
 
     [Header("Components")]
+    [SerializeField] private EMovementState currentState;
     [SerializeField] protected Transform cam;
     private MovementContext _context;
     private PlayerColliderManager cm;
@@ -86,14 +65,14 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
     
     private void Start()
     {
-        _context = new MovementContext();
+        _context = new MovementContext(this, _settings);
 
         rb = GetComponent<Rigidbody>();
         cm = GetComponent<PlayerColliderManager>();
         pc = cam.GetComponent<PlayerCam>();
-        rb.linearDamping = airDrag;
+        rb.linearDamping = _context.AirDrag;
 
-            InitializeStates();
+        InitializeStates();
     }
 
     private void InitializeStates() // Add States to inherited StateManager dictionary and set initial state
@@ -109,6 +88,7 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
     private void Update()
     {
         StateMachine();
+        currentState = CurrentStateKey;//debug
     }
 
     private void StateMachine()
@@ -158,8 +138,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (grinding)
         {
             CurrentStateKey = EMovementState.grinding;
-            statFDrag = grindFriction;
-            driftFrict = grindDriftF;
+            statFDrag = _context.GrindFriction;
+            driftFrict = _context.GrindDriftF;
             moveSpeed = 0;
             pc.fwdLocked = true;
         }
@@ -167,8 +147,8 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
         else if (accelRail)
         {
             CurrentStateKey = EMovementState.accelrail;
-            statFDrag = groundFriction;
-            driftFrict = groundDriftF;
+            statFDrag = _context.GroundFriction;
+            driftFrict = _context.GroundDriftF;
             moveSpeed = 0;
             pc.fwdLocked = true;
         }
@@ -178,52 +158,52 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             CurrentStateKey = EMovementState.dashing;
             statFDrag = 0;
             driftFrict = 0;
-            moveSpeed = defaultMovSpeed;
+            moveSpeed = _context.DefaultMovSpeed;
             pc.fwdLocked = true;
         }
         //mode to Wall Running Up
         else if (wallRunningUp)
         {
             CurrentStateKey = EMovementState.wallrunningup;
-            statFDrag = upRunFriction;
-            driftFrict = upRunDriftF;
-            moveSpeed = vupSpeed;
+            statFDrag = _context.UpRunFriction;
+            driftFrict = _context.UpRunDriftF;
+            moveSpeed = _context.VupSpeed;
             pc.fwdLocked = true; 
         }
         //mode to Wall Running Down
         else if (wallRunningDown)
         {
             CurrentStateKey = EMovementState.wallrunningdown;
-            statFDrag = downRunFriction;
-            driftFrict = downRunDriftF;
-            moveSpeed = vdownSpeed;
+            statFDrag = _context.DownRunFriction;
+            driftFrict = _context.DownRunDriftF;
+            moveSpeed = _context.VdownSpeed;
             pc.fwdLocked = true;
         }
         //mode to Wall Resist Down
         else if (wallResistDown)
         {
             CurrentStateKey = EMovementState.wallresistdown;
-            statFDrag = downRunFriction;
-            driftFrict = downRunDriftF;
-            moveSpeed = vdownSpeed;
+            statFDrag = _context.DownRunFriction;
+            driftFrict = _context.DownRunDriftF;
+            moveSpeed = _context.VdownSpeed;
             pc.fwdLocked = true;
         }
         //mode to Wall Running
         else if (wallRunning)
         {
             CurrentStateKey = EMovementState.wallrunning;
-            statFDrag = wallRunFriction;
-            driftFrict = wallRunDriftF;
-            moveSpeed = defaultMovSpeed;
+            statFDrag = _context.WallRunFriction;
+            driftFrict = _context.WallRunDriftF;
+            moveSpeed = _context.DefaultMovSpeed;
             pc.fwdLocked = true;
         }
         //Mode to Rolling
         else if (rolling)
         {
             CurrentStateKey = EMovementState.rolling;
-            statFDrag = rollFriction;
-            driftFrict = rollDriftF;
-            moveSpeed = defaultMovSpeed;
+            statFDrag = _context.RollFriction;
+            driftFrict = _context.RollDriftF;
+            moveSpeed = _context.DefaultMovSpeed;
             pc.fwdLocked = true;
         }
         //Mode to Slide
@@ -232,13 +212,13 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             CurrentStateKey = EMovementState.sliding;
             if (slidingOnSlope)
             {
-                statFDrag = slideFriction;
+                statFDrag = _context.SlideFriction;
                 driftFrict = 0;
             }
             else
             {
-                statFDrag = slideFriction;
-                driftFrict = slideDriftF;
+                statFDrag = _context.SlideFriction;
+                driftFrict = _context.SlideDriftF;
             }
 
             moveSpeed = 0;
@@ -250,18 +230,18 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             CurrentStateKey = EMovementState.standingup;
             // lerp mods from prone to walk
             float tempComp = 1 - standUpRatio;
-            statFDrag = proneFriction * tempComp + groundFriction * standUpRatio;
-            driftFrict = groundDriftF;
-            moveSpeed = proneSpeed * tempComp + defaultMovSpeed * standUpRatio;
+            statFDrag = _context.ProneFriction * tempComp + _context.GroundFriction * standUpRatio;
+            driftFrict = _context.GroundDriftF;
+            moveSpeed = _context.ProneSpeed * tempComp + _context.DefaultMovSpeed * standUpRatio;
             pc.fwdLocked = true;
         }
         else if (prone)
         {
             //Mode to prone
             CurrentStateKey = EMovementState.prone;
-            statFDrag = proneFriction;
-            driftFrict = proneDriftF;
-            moveSpeed = proneSpeed;
+            statFDrag = _context.ProneFriction;
+            driftFrict = _context.ProneDriftF;
+            moveSpeed = _context.ProneSpeed;
             pc.fwdLocked = true;
         }
         //Mode to freefall
@@ -271,16 +251,16 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             CurrentStateKey = EMovementState.freefall;
             statFDrag = 0;
             driftFrict = 0;
-            moveSpeed = defaultMovSpeed;
+            moveSpeed = _context.DefaultMovSpeed;
             pc.fwdLocked = false;
         }
         //Mode to running
         else if (cm.Grounded && !exitingSlope)
         {
             CurrentStateKey = EMovementState.walking;
-            statFDrag = groundFriction;
-            driftFrict = groundDriftF;
-            moveSpeed = defaultMovSpeed;
+            statFDrag = _context.GroundFriction;
+            driftFrict = _context.GroundDriftF;
+            moveSpeed = _context.DefaultMovSpeed;
             pc.fwdLocked = true;
         }
         //Mode to air
@@ -289,7 +269,7 @@ public class PlayerStateMachine : StateManager<PlayerStateMachine.EMovementState
             CurrentStateKey = EMovementState.air;
             statFDrag = 0;
             driftFrict = 0;
-            moveSpeed = defaultMovSpeed;
+            moveSpeed = _context.DefaultMovSpeed;
             inAir = true;
             pc.fwdLocked = true;
         }

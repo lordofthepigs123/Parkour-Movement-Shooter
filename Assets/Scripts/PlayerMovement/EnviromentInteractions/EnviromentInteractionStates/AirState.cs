@@ -44,6 +44,7 @@ public class AirState : EnviromentInteractionState
 
     private void CalcGeneralLegDirLength()
     {
+        // # possible error with data.tip.position use before Leg HoldIkTarget();
         Vector3 leftlegDis = Context.LegIkConstraint[EnviromentInteractionContext.EBodySide.LEFT].data.tip.position - Context.LegIkConstraint[EnviromentInteractionContext.EBodySide.LEFT].data.root.position;
         Vector3 rightlegDis = Context.LegIkConstraint[EnviromentInteractionContext.EBodySide.RIGHT].data.tip.position - Context.LegIkConstraint[EnviromentInteractionContext.EBodySide.RIGHT].data.root.position;
         Context.Mr.GeneralLegDirLength = (leftlegDis + rightlegDis) / (2 * Context.LegLength); // average dirLength from root to tip

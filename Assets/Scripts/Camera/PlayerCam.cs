@@ -26,7 +26,7 @@ public class PlayerCam : MonoBehaviour
     public bool fwdLocked;
     private Vector3 cameraAxis;
     private Vector3 lastAxis;
-    private Dictionary<int, Vector3> tilts = new Dictionary<int, Vector3>();
+    private Dictionary<MonoBehaviour, Vector3> tilts = new Dictionary<MonoBehaviour, Vector3>();
     private Tween toNewAxis;
     private float correctRatio; 
 
@@ -140,19 +140,19 @@ public class PlayerCam : MonoBehaviour
         GetComponent<Camera>().DOFieldOfView(newFov, 0.25f);
     }
 
-    public void DoTilt(Vector3 addAxis, float strength, int hash) // run every time new tilt is added or updated
+    public void DoTilt(Vector3 addAxis, float strength, MonoBehaviour behaviour) // run every time new tilt is added or updated
     {
         if (float.IsNaN(addAxis.x))
             return;
         //add to tracked tilts
-        tilts[hash] = addAxis.normalized * strength;
+        tilts[behaviour] = addAxis.normalized * strength;
 
         DoNewAxis();
     }
 
-    public void RemoveTilt(int hash) // remove existing tilts
+    public void RemoveTilt(MonoBehaviour behaviour) // remove existing tilts
     {
-        tilts.Remove(hash);
+        tilts.Remove(behaviour);
 
         DoNewAxis();
     }

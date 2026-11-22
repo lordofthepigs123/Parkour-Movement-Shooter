@@ -21,7 +21,6 @@ public abstract class PlayerMovementState : BaseState<PlayerStateMachine.EMoveme
     {
         if (Freeze)
             Rb.linearVelocity = Vector3.zero;
-        Context.moveSpeed = MoveSpeed;
         Pc.fwdLocked = FwdLocked;
     }
 

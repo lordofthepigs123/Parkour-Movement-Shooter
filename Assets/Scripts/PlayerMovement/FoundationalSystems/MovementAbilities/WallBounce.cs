@@ -7,7 +7,7 @@ public class WallBounce : MonoBehaviour
     [SerializeField] PlayerCam cam;
     [SerializeField] float bounceCooldown;
     [SerializeField] float enterMaxTime;
-    [SerializeField] float maxTimingMultiplier;
+    [SerializeField] float wallRunExitTimeBounce;
     [SerializeField] LayerMask bounceSurface;
 
     private Vector3 ogDir;
@@ -211,16 +211,16 @@ public class WallBounce : MonoBehaviour
     private void bounceForce()
     {
         Debug.Log("Bounce");
-        //set wallrun
-        wr.state = WallRunning.WallState.exitingWall;
-        wr.exitWallTimer = 0.2f;
-        //set cooldown
+        //end wallrun
+        wr.ExitWall();
+        wr.exitWallTimer = wallRunExitTimeBounce;
+
         ih.activatedSPACE = false;
 
+        //Bounce force
         Vector3 reflectedDir = Vector3.Reflect(ogDir, contactNorm);
         //Vector3 newDir = getBounceVector(cam.transform.forward, ogDir);
         rb.linearVelocity = Vector3.zero;
-        //Add bounce force
         rb.AddForce(reflectedDir * tempVel * (1 + ih.acuSPACE * 0.4f), ForceMode.Impulse);
     }
 }

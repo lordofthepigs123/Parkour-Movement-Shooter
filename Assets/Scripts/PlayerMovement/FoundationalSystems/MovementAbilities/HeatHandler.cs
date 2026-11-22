@@ -15,11 +15,11 @@ public class HeatHandler : MonoBehaviour
     [HideInInspector] public Vector3 ResistForces;
     [HideInInspector] public Vector3 FrictionNormal;
     [HideInInspector] public bool HHAboveRail;
-    private bool contactingCon;
     [Header("Heat Convection")]
     [SerializeField] private float heatLossMult;
     [SerializeField] private AnimationCurve velocityConvectCurve; // x 0 - 1
     [SerializeField] private AnimationCurve heatAmbianceCurve; // x 0 - 1
+    private bool contactingCon;
 
     [Header("Display")]
     [SerializeField] public float heat;
@@ -49,10 +49,11 @@ public class HeatHandler : MonoBehaviour
     {
         energyKenetic = 0.5f * rb.mass * rb.linearVelocity.sqrMagnitude;// Ek = 0.5mv²
 
-        contactingCon = (cm.TouchingSurface && !sm.sliding && !sm.rolling) || HHAboveRail;
+        FrictionNormal = FindNormal();
+        contactingCon = FrictionNormal != Vector3.zero;
         if (contactingCon) // if touching surface but not new contact calc friction
             friction();
-
+ 
         StartCoroutine(UpdateAfterPhysics());
     }
 
@@ -85,8 +86,7 @@ public class HeatHandler : MonoBehaviour
 
     private void CalcFricitionAfterPhysics()
     {
-        if (!HHAboveRail)
-            FrictionNormal = cm.wallNormal;
+        FrictionNormal = FindNormal();
         
         ResistForces = frictionContactForce + pm.LinearFFrictForce;
         ResistForces = Vector3.ProjectOnPlane(ResistForces, FrictionNormal);
@@ -96,7 +96,7 @@ public class HeatHandler : MonoBehaviour
             heatFricWork = Vector3.zero;
             return;
         }
-
+        
         Vector3 avgVel = (lastPlayerVel + rb.linearVelocity) / 2;
 
         heatFricWork = Vector3.Project(ResistForces, avgVel) * (avgVel.magnitude * Time.fixedDeltaTime); // W = F * d
@@ -120,6 +120,20 @@ public class HeatHandler : MonoBehaviour
             return false;
         heat = newHeat;
         return true;
+    }
+
+    private Vector3 FindNormal()
+    {
+        if (HHAboveRail)
+            return FrictionNormal;
+
+        if (cm.Grounded)
+            return cm.GroundedNormal;
+
+        if (cm.TouchingSurface)
+            return cm.SurfaceNormal;
+        
+        return Vector3.zero;
     }
 
     private void hud()

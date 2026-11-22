@@ -18,16 +18,15 @@ public abstract class StateManager<EState> : MonoBehaviour where EState : Enum
 
     private void Update()
     {
+        if (CurrentState == null) return;
         nextStateKey = CurrentState.GetNextState();
 
-        if (nextStateKey.Equals(CurrentState.StateKey) && !IsTransitioningState) // Run continous update of current state or transition to new
-        {
-            CurrentState.UpdateState();
-        }
-        else
+        if (!nextStateKey.Equals(CurrentState.StateKey))
         {
             TransitionToState(nextStateKey);
         }
+
+        CurrentState.UpdateState(); // Run continous update after changing state
     }
 
     private void LateUpdate()

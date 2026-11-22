@@ -20,8 +20,7 @@ public class LegAirJumpState : LegState
     }
     public override void UpdateState()
     {
-        Vector3 footSearchNormal = -Co.RootTransform.up - Co.Cm.wallNormal * 2;
-        LContext.FindFootNormal(footSearchNormal);
+        LContext.FindFootNormal(LContext.FindRayDirGeneric());
 
         //find and set next IK target
         FindNextIkAirPosition();
@@ -31,6 +30,7 @@ public class LegAirJumpState : LegState
     public override void LateUpdateState(){}
     public override thisEState GetNextState()
     {
+        InstantIkTarget();
         // transition to normal air state 
         float tipDis = (LContext.StridePos - LContext.ThisLegTransform.position).magnitude;
         tipRatio = tipDis / (LContext.LegLength + 0.3f);
@@ -56,15 +56,16 @@ public class LegAirJumpState : LegState
     {
         Vector3 desiPos = LContext.StepPos;
         Vector3 applyNormal = Vector3.Lerp(LContext.ThisLegNormal, LContext.ThisIkConstraint.data.mid.forward, tipRatio);
+        Vector3 clipRise = CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegNormal);
 
-        LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up, applyNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
+        LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up, applyNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, Vector3.up));
         
-        desiPos += CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegNormal); // anti clip rise for start pos
+        desiPos += clipRise; // anti clip rise for start pos
 
         Vector3 applyWPos = Vector3.Lerp(LContext.StridePos, desiPos, Time.deltaTime * 10);
         Vector3 collisionNormal;
         bool collision;
-        AirCollisionCast(applyWPos, out applyWPos, out collision, out collisionNormal);
+        Co.ClipCast(applyWPos, LContext.ThisLegTransform.position, out applyWPos, out collision, out collisionNormal, -clipRise);
         if (collision)
             applyWPos += CalcAntiClipRise(LContext.StrideRotation, collisionNormal); // anti clip rise
         LContext.StridePos = applyWPos;

@@ -13,25 +13,35 @@ public class LegAirAproachState : LegState
 
     public override void EnterState()
     {
+        Co.OnBothUpdated += BothUpdate;//add listener
         SetFDetectorEnabled(true);
     }
     public override void ExitState()
     {
+        //resets
+        Co.OnBothUpdated -= BothUpdate;
+        Co.LocalDesiComplete[LContext.Side] = false; 
         SetFDetectorEnabled(false);
     }
     public override void UpdateState()
     {
         //find and set next IK target
         FindPerLerpPos();
+        Co.CheckBothUpdated();//Check if both updates completed in Co
     }
-    public override void LateUpdateState()
+
+    private void BothUpdate() // event listened on directly after both updates completed
     {
         CalcNextIkAirPosition();
         SetIkTarget(LContext.StridePos, LContext.StrideRotation); //#
         HoldIkTarget();
     }
+
+    public override void LateUpdateState(){}
+
     public override thisEState GetNextState()
     {
+        InstantIkTarget();
         //reset to walk
         if (Co.Eism.CurrentStateKey == EEnviroment.Walk || Co.Eism.CurrentStateKey == EEnviroment.Wall)
         {
@@ -53,11 +63,11 @@ public class LegAirAproachState : LegState
 
     private void FindPerLerpPos()
     {
-        // strength Lerp between positions
-        Vector3 OGLocalPos = Co.RootTransform.TransformPoint(LContext.OGLocalAirPos);
+        // Lerp towards ground tracking extend position
+
+        Vector3 OGLocalPos = Co.RootBodyTransform.TransformPoint(LContext.OGLocalAirPos);
         Vector3 trackPoint = Co.TrackPoint;
         Vector3 extendDir = trackPoint - LContext.ThisLegTransform.position;
-        Vector3 tipDir = trackPoint - LContext.ThisIkConstraint.data.tip.position;
         Vector3 projectVel = Vector3.Project(Velocity, extendDir);
         float time, timeRatio, disRatio;
 
@@ -70,7 +80,7 @@ public class LegAirAproachState : LegState
         
         disRatio = Mathf.Clamp(extendDir.magnitude / Co.Fd.Fdh.LengthCapCheck, 0, 1);
         timeRatio = Mathf.Lerp(timeRatio, disRatio, Co.TimeDisRatio); // distance remaining but ratio avg with time
-        Debug.Log(disRatio + " f " + timeRatio);
+        //Debug.Log(disRatio + " f " + timeRatio);
 
         Vector3 extendPos = LContext.ThisLegTransform.position + LContext.LegLength * extendDir.normalized;
         Vector3 worldDesiPos = Vector3.Lerp(OGLocalPos, extendPos, Co.AirDisLegExtendCurve.Evaluate(timeRatio)); // max extension is LegLength
@@ -80,11 +90,14 @@ public class LegAirAproachState : LegState
         Vector3 reppel = _transDisplace.normalized * reppelMag;
         worldDesiPos += reppel;
 
-        Co.LocalDesiStore[LContext.Side] = Co.RootTransform.InverseTransformPoint(worldDesiPos);
+        Co.LocalDesiStore[LContext.Side] = Co.RootBodyTransform.InverseTransformPoint(worldDesiPos);
+        Co.LocalDesiComplete[LContext.Side] = true;
     }
 
     private void CalcNextIkAirPosition()
     {
+        Co.LocalDesiComplete[LContext.Side] = false; //reset
+        
         //Double foot reppel
         Vector3 localDesiPos = Co.LocalDesiStore[LContext.Side];
         Vector3 localOtherPos = Co.LocalDesiStore[LContext.OtherSide];
@@ -101,25 +114,25 @@ public class LegAirAproachState : LegState
 
         //Vector3 overPos = LContext.OvershootPositionCalc(LContext.LocalAirPos, localDesiPos, eval, Time.deltaTime);
         Vector3 applyLPos = Vector3.Lerp(LContext.LocalAirPos, localDesiPos, Time.deltaTime * eval);
-        //Vector3 applyLPos = Vector3.Lerp(LContext.LocalAirPos, localDesiPos, 1);
-        Vector3 applyWPos = Co.RootTransform.TransformPoint(applyLPos);
 
         //find rotation
         Vector3 netFwd = LContext.ThisIkConstraint.data.mid.forward; // #
-        Quaternion desiRot = Quaternion.FromToRotation(Vector3.up, netFwd) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up)); // foot perpendicular to shin
+        Quaternion desiRot = Quaternion.FromToRotation(Vector3.up, netFwd) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, Vector3.up)); // foot perpendicular to shin
         float angleDif = Vector3.Angle(netFwd, LContext.StrideRotation * Vector3.forward) / 180;
         LContext.StrideRotation = Quaternion.Lerp(LContext.StrideRotation, desiRot, Time.deltaTime * Mathf.Pow(angleDif, 1 / Co.AirRotLerpMult) * Co.AirRotLerpMult);
 
         //raycast prevent clipping through walls
+        Vector3 applyWPos = Co.RootBodyTransform.TransformPoint(applyLPos);
+        Vector3 offsetRise = CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegTransform.position - applyWPos);
         Vector3 collisionNormal;
         bool collision;
-        AirCollisionCast(applyWPos, out applyWPos, out collision, out collisionNormal);
+        Co.ClipCast(applyWPos, LContext.ThisLegTransform.position, out applyWPos, out collision, out collisionNormal, -offsetRise);
         if (collision)
             applyWPos += CalcAntiClipRise(LContext.StrideRotation, collisionNormal); // anti clip rise
-
+        
         //apply
         LContext.StridePos = applyWPos;
         //save next
-        LContext.LocalAirPos = Co.RootTransform.InverseTransformPoint(applyWPos);
+        LContext.LocalAirPos = Co.RootBodyTransform.InverseTransformPoint(applyWPos);
     }
 }

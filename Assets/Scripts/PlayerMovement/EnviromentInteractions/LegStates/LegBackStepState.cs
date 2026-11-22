@@ -27,8 +27,7 @@ public class LegBackStepState : LegState
     }
     public override void UpdateState()
     {
-        Vector3 footSearchNormal = -Co.RootTransform.up - Co.Cm.wallNormal * 2;
-        LContext.FindFootNormal(footSearchNormal);
+        LContext.FindFootNormal(LContext.FindRayDirGeneric());
         Co.CalculateStride();
 
         //active estimate of final landing step point
@@ -45,6 +44,8 @@ public class LegBackStepState : LegState
     public override void LateUpdateState(){}
     public override thisEState GetNextState()
     {
+        InstantIkTarget();
+        //
         if (Co.Eism.CurrentStateKey == EEnviroment.Air || LContext.StrideInAir)
         {
             WalkToAirExitChecks();
@@ -62,10 +63,10 @@ public class LegBackStepState : LegState
         if (fullCycle && hitStepPointValid)
         {
             //home in on contact position, frozen
-            Vector3 footNormal = LContext.BlendBoolNormal(LContext.ThisStepNormal, Co.RootTransform.up);
+            Vector3 footNormal = LContext.BlendBoolNormal(LContext.ThisStepNormal, Co.RootBodyTransform.up);
             
             //lock in to final pos and rot
-            LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up,footNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
+            LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up,footNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, Vector3.up));
             LContext.StridePos = LContext.StepPos + CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegNormal); // anti clip rise
             
             SetIkTarget(LContext.StridePos, LContext.StrideRotation); //#
@@ -83,7 +84,7 @@ public class LegBackStepState : LegState
         //get ratio _ traveled dis : ToMoveDisStride
         float progressRatio = LContext.DistanceToCenterProjected(LContext.ThisLegTransform.position, LContext.ReferencePos, LContext.StepPos);
         float tempToMove;
-        if (LContext.StrideOnWall)
+        if (LContext.StrideOnTransition)
         {
             float wallHitDis = LContext.DistanceToCenterFlat(LContext.StepPos, LContext.ReferencePos);
             // set tempToMove to wallHitDis scaled towards Co.ToMoveDisStride
@@ -123,10 +124,10 @@ public class LegBackStepState : LegState
         }
 
         Vector3 transitionNormal = Vector3.Lerp(LContext.StartNormal, LContext.ThisStepNormal, LContext.ActiveRatio).normalized; // Lerped normal between start surface and final
-        Vector3 footNormal = LContext.BlendBoolNormal(transitionNormal, Co.RootTransform.up);
+        Vector3 footNormal = LContext.BlendBoolNormal(transitionNormal, Co.RootBodyTransform.up);
 
         float footRotAngle = Co.FootRotCurve.Evaluate(1 - LContext.ActiveRatio) * 90 * Co.FootLiftMult; // scale rotation magnitude based on foot lift mult
-        LContext.StrideRotation = Quaternion.AngleAxis(footRotAngle, Vector3.right) * Quaternion.FromToRotation(Vector3.up, footNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
+        LContext.StrideRotation = Quaternion.AngleAxis(footRotAngle, Vector3.right) * Quaternion.FromToRotation(Vector3.up, footNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, Vector3.up));
 
         //calc animation graph forward stride progress horizontal
         float horizontalPosRatio = Co.StrideCurve.Evaluate(LContext.ActiveRatio);

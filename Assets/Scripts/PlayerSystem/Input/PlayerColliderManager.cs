@@ -7,25 +7,26 @@ public class PlayerColliderManager : MonoBehaviour
 {
     [Header("Variables")]
     public LayerMask whatIsGround;
-    [SerializeField] float groundCheckDis;
+    [SerializeField] private float groundCheckDis;
     [SerializeField] public float insideCheckDis;
+    [SerializeField] private float minWallAngle;
     public bool Grounded {get; private set;}
     public bool TouchingSurface {get; private set;}
     public bool TouchingGround {get; private set;}
-    public bool TouchingWall {get; private set;}
+    public bool TouchingWall {get; private set;} // more than minWallAngle slope
     public bool MultiContact {get; private set;}
-    [HideInInspector] public Vector3 wallNormal {get; private set;}
-    [HideInInspector] public Vector3 transNewNormal {get; private set;} // normal of only new surface in transition, not a blend
-    [HideInInspector] public Vector3 tangentWall {get; private set;}
-    [HideInInspector] public Vector3 upWall {get; private set;}
-    [HideInInspector] public Vector3 colImpulse {get; private set;}
-    [HideInInspector] public Vector3 colTorque {get; private set;}
-    [HideInInspector] public Vector3 lowesPoint {get; private set;}
-    public Collider activeCol {get; private set;} //holds collider object reference
+    [HideInInspector] public Vector3 SurfaceNormal {get; private set;}
+    [HideInInspector] public Vector3 TransNewNormal {get; private set;} // normal of only new surface in transition, not a blend
+    [HideInInspector] public Vector3 GroundedNormal {get; private set;} // neiche - only when TouchingGround/Grounded
+    [HideInInspector] public Vector3 TangentWall {get; private set;}
+    [HideInInspector] public Vector3 UpWall {get; private set;}
+    [HideInInspector] public Vector3 ColImpulse {get; private set;}
+    [HideInInspector] public Vector3 ColTorque {get; private set;}
+    [HideInInspector] public Vector3 LowesPoint {get; private set;}
+    public Collider ActiveColRef {get; private set;} //holds collider object reference
     public float ActiveHeight {get; private set;}
     public float ActiveRadius {get; private set;}
     private int numCols = 0;
-    private HashSet<Collider> enterCols = new HashSet<Collider>();
     private List<TrackedVector3> colNormals = new List<TrackedVector3>();
     private List<TrackedVector3> transNewNormals = new List<TrackedVector3>();
     private Vector3 totalNormal;
@@ -37,7 +38,7 @@ public class PlayerColliderManager : MonoBehaviour
     static private SphereCollider ColS;
     private Rigidbody rb;
     private Collider[] playerColliders;//player cols
-    public ActiveCol state {get; private set;}
+    public ActiveCol State {get; private set;}
     public enum ActiveCol
     {
         Capsule,
@@ -47,12 +48,12 @@ public class PlayerColliderManager : MonoBehaviour
     private struct TrackedVector3
     {
         public Vector3 Vector3;
-        public int HashCode;
+        public int instanceID;
 
-        public TrackedVector3(Vector3 vector3, int hashCode)
+        public TrackedVector3(Vector3 vector3, int iID)
         {
             Vector3 = vector3;
-            HashCode = hashCode;
+            instanceID = iID;
         }
     }
 
@@ -72,38 +73,44 @@ public class PlayerColliderManager : MonoBehaviour
         //resets
         wallPoint = Vector3.positiveInfinity;
         
-        CalcGrouded();
+        Grounded = CalcGrouded(); // incase raycast stops reaching
         
         //after physics frame Calc Normal
         StartCoroutine(AfterPhysicsActivate(AfterPhysicsFrame));
     }
 
-    private void CalcGrouded()
+    private bool CalcGrouded()
     {
         //ground raycast
+        RaycastHit groundCast;
+
         //Debug.DrawRay(RotAdjustPosition(), Vector3.down * groundCheckDis, Color.blue,1);
-        if (Physics.Raycast(RotAdjustPosition(), Vector3.down, groundCheckDis, whatIsGround) || TouchingGround)
-            Grounded = true;
-        else
-            Grounded = false;
+        if (!Physics.Raycast(RotAdjustPosition(), Vector3.down, out groundCast, groundCheckDis, whatIsGround) && !TouchingGround)
+        {
+            GroundedNormal = Vector3.zero;
+            return false;
+        }
+
+        GroundedNormal = groundCast.normal != Vector3.zero? groundCast.normal : SurfaceNormal;
+        return true;
+
     }
 
     public void ChangeCol(ActiveCol targetCol) //change the current targeted colider
     {
         numCols = 0;
-        enterCols.Clear();
         colNormals.Clear();
         transNewNormals.Clear();
         
-        state = targetCol;
+        State = targetCol;
         foreach (Collider collider in playerColliders)//disable all coliders
         {
             collider.enabled = false;
         }
 
-        if (state == ActiveCol.Capsule)
+        if (State == ActiveCol.Capsule)
         {
-            activeCol = ColM;
+            ActiveColRef = ColM;
             ActiveHeight = ColM.height;
             ActiveRadius = ColM.radius;
 
@@ -111,9 +118,9 @@ public class PlayerColliderManager : MonoBehaviour
             ResetVars();
             return;
         }
-        if (state == ActiveCol.Sphere)
+        if (State == ActiveCol.Sphere)
         {
-            activeCol = ColS;
+            ActiveColRef = ColS;
             ActiveHeight = ColS.radius * 2;
             ActiveRadius = ColS.radius;
 
@@ -134,8 +141,8 @@ public class PlayerColliderManager : MonoBehaviour
     //Detect collisions with all Wall
     private void OnCollisionEnter(Collision collision)
     {
-        colImpulse = collision.impulse;
-        colTorque = CalcColTorque(colImpulse, collision.contacts[0].point);
+        ColImpulse = collision.impulse;
+        ColTorque = CalcColTorque(ColImpulse, collision.contacts[0].point);
         StartCoroutine(NextFrameActivate(ResetImpulse));
         
         //Debug.DrawRay(transform.position, colImpulse, Color.blue, 1);
@@ -147,15 +154,12 @@ public class PlayerColliderManager : MonoBehaviour
             if (numCols > 1)
                 MultiContact = true;
 
-            //add collider
-            enterCols.Add(collision.collider);
-
             //add contacts
             foreach (ContactPoint contact in collision.contacts)
             {
                 if (contact.normal != null)
                 {
-                    TrackedVector3 addVec = new TrackedVector3(RoundVector3(contact.normal), collision.collider.GetHashCode());
+                    TrackedVector3 addVec = new TrackedVector3(RoundVector3(contact.normal), collision.collider.GetInstanceID());
                     colNormals.Add(addVec); // active list
                     if (MultiContact)
                         transNewNormals.Add(addVec); // temp list while multi contact
@@ -171,12 +175,12 @@ public class PlayerColliderManager : MonoBehaviour
     {
         if ((whatIsGround.value & (1 << collision.gameObject.layer)) != 0)
         {
-            int hashCode = collision.collider.GetHashCode();
+            int instanceID = collision.collider.GetInstanceID();
 
             for (int i = colNormals.Count - 1; i >= 0; i--)
             {
                 // Remove all previous normals of that "collision"
-                if (colNormals[i].HashCode == hashCode)
+                if (colNormals[i].instanceID == instanceID)
                 {
                     colNormals.RemoveAt(i);
                 }
@@ -191,7 +195,7 @@ public class PlayerColliderManager : MonoBehaviour
                 // Update colNormals list
                 if (contact.normal != null)
                 {
-                    colNormals.Add(new TrackedVector3(RoundVector3(contact.normal), collision.collider.GetHashCode()));
+                    colNormals.Add(new TrackedVector3(RoundVector3(contact.normal), collision.collider.GetInstanceID()));
                 }
             }
         }
@@ -212,14 +216,11 @@ public class PlayerColliderManager : MonoBehaviour
                 ResetVars();
                 //Debug.Log("exit Col");
             }
-
-            //remove collider
-            enterCols.Remove(collision.collider);
             
-            //remove contacts that share Hash with collider
+            //remove contacts that share ID with collider
             for (int i = colNormals.Count - 1; i >= 0; i--)
             {
-                if (colNormals[i].HashCode == collision.collider.GetHashCode())
+                if (colNormals[i].instanceID == collision.collider.GetInstanceID())
                 {
                     //Debug.Log(colNormals[i].Vector3);
                     colNormals.RemoveAt(i);
@@ -242,7 +243,7 @@ public class PlayerColliderManager : MonoBehaviour
         foreach (TrackedVector3 tv in colNormals)
         {
             Vector3 normal = tv.Vector3;
-            if (Vector3.Angle(Vector3.up, normal) < 30)
+            if (Vector3.Angle(Vector3.up, normal) < minWallAngle)
             {
                 TouchingGround = true;
             }
@@ -266,13 +267,13 @@ public class PlayerColliderManager : MonoBehaviour
         {
             transTotalNormal = totalNormal;
         }
-        CalcGrouded();
+        Grounded = CalcGrouded();
         WallVars();
     }
 
     private void AfterPhysicsFrame()
     {
-        lowesPoint = wallPoint;
+        LowesPoint = wallPoint;
     }
     
     private void ResetVars()
@@ -297,8 +298,8 @@ public class PlayerColliderManager : MonoBehaviour
 
     private void ResetImpulse()
     { 
-        colImpulse = Vector3.zero;
-        colTorque = Vector3.zero;
+        ColImpulse = Vector3.zero;
+        ColTorque = Vector3.zero;
     }
     private Vector3 CalcColTorque(Vector3 impulse, Vector3 point)
     {
@@ -310,10 +311,10 @@ public class PlayerColliderManager : MonoBehaviour
     private void WallVars()
     {
         //get vars
-        wallNormal = totalNormal.normalized;
-        transNewNormal = transTotalNormal.normalized;
-        tangentWall = Vector3.Cross(wallNormal, Vector3.up);//(left / right) tangent of wall
-        upWall = Quaternion.AngleAxis(90, tangentWall) * wallNormal;
+        SurfaceNormal = totalNormal.normalized;
+        TransNewNormal = transTotalNormal.normalized;
+        TangentWall = Vector3.Cross(SurfaceNormal, Vector3.up);//(left / right) tangent of wall
+        UpWall = Quaternion.AngleAxis(90, TangentWall) * SurfaceNormal;
     }
 
     public Vector3 RotAdjustPosition()// Position that shifts towards ground and center when tilted
@@ -325,7 +326,7 @@ public class PlayerColliderManager : MonoBehaviour
 
     public float SlopeAngle()
     {
-        return Vector3.Angle(Vector3.up, wallNormal);
+        return Vector3.Angle(Vector3.up, SurfaceNormal);
     }
 
     private Vector3 RoundVector3(Vector3 vector3)

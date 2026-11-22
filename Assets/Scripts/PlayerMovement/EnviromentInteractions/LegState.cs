@@ -1,4 +1,6 @@
+using System;
 using UnityEngine;
+using UnityEngine.Animations.Rigging;
 using EEnviroment = EnviromentInteractionStateMachine.EEnviromentInteractionState;
 
 public abstract class LegState : BaseState<LegStateMachine.ELegState>
@@ -26,7 +28,7 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
         //Check infront of leg stride for obstacle
         CurrentNormal = ColNormal;
         WallCheckRange = PreFlatVelocity() * Co.WallRayVelMult; // current normal velocity
-        RaycastHit frontalCheck = LContext.GetStepPointRaycast(WallCheckRange, LContext.ThisLegTransform.position - CurrentNormal * Co.WallRayLower); // #
+        RaycastHit frontalCheck = Co.PointRaycast(WallCheckRange, LContext.ThisLegTransform.position - CurrentNormal * Co.WallRayLower); // #
         if (frontalCheck.collider != null)
         {
             //wall infront - change normal reference
@@ -40,7 +42,7 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
         }
         if (CurrentNormal.magnitude == 0)
         {
-            CurrentNormal = Co.RootTransform.up;
+            CurrentNormal = Co.RootBodyTransform.up;
         }
         hitFromRoot = default;
         return false;
@@ -58,7 +60,7 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
         SaveWallDistanceNormal(wallNormal, transRatio);
 
         float dis = dif.magnitude + 0.2f;
-        RaycastHit angledCheck = LContext.GetStepPointRaycast(pdir * dis, LContext.ThisLegTransform.position - CurrentNormal * Co.WallRayLower);
+        RaycastHit angledCheck = Co.PointRaycast(pdir * dis, LContext.ThisLegTransform.position - CurrentNormal * Co.WallRayLower);
         //Debug.DrawRay(LContext.ThisLegTransform.position - CurrentNormal * Co.WallRayLower, dir * dis, Color.red, 0.5f);
         //Debug.DrawRay(angledCheck.point, angledCheck.normal, Color.red, 0.5f);
         return angledCheck;
@@ -82,6 +84,7 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
 
     protected Vector3 CalcAntiClipRise(Quaternion footRotation, Vector3 riseNormal)
     {
+        riseNormal.Normalize();
         //components of current world rotation of foot box, extract displacement off of normal
         float projMag;
         projMag = Vector3.Project(footRotation * new Vector3(Co.FootRadius.x, 0, 0), riseNormal).magnitude; // x
@@ -108,6 +111,8 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
 
     private Vector3 CalculateStepRaycastDirLength()
     {
+        // # broken zero
+
         Vector3 rayDirLength = LContext.RayDirNormal * LContext.WaistToDownDist; //from waist to largest step down distance
         return rayDirLength;
     }
@@ -117,11 +122,11 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
         RaycastHit hitFromRoot;
         RaycastHit hitWall;
 
-        LContext.StrideOnWall = CheckInfrontWall(inFront, out hitWall);
-        if (!LContext.StrideOnWall)
+        LContext.StrideOnTransition = CheckInfrontWall(inFront, out hitWall);
+        if (!LContext.StrideOnTransition)
         {
             //Search IK position
-            hitFromRoot = LContext.GetStepPointRaycast(CalculateStepRaycastDirLength(), CalculateStepRaycastPosition(inFront, PreFlatVelocity().normalized));
+            hitFromRoot = Co.PointRaycast(CalculateStepRaycastDirLength(), CalculateStepRaycastPosition(inFront, PreFlatVelocity().normalized));
             if (hitFromRoot.collider == null)
             {
                 LContext.StrideInAir = true;
@@ -143,13 +148,33 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
         HitOffsetDecompose(hitFromRoot);
     }
 
-
     protected void FindIkResistPosition()
     {
         RaycastHit hitFromRoot;
 
         //Search resist IK position
-        hitFromRoot = LContext.GetStepPointRaycast(CalculateResistRaycastDirLength(Co.CResistDirection), LContext.ThisLegTransform.position);
+        hitFromRoot = Co.PointRaycast(CalculateResistRaycastDirLength(Co.CResistDirection), LContext.ThisLegTransform.position);
+        if (hitFromRoot.collider == null)
+        {
+            LContext.StrideInAir = true;
+            LContext.LastStepPos = Vector3.zero;
+            //when no hits
+            // ledge/air behaviour check #
+
+            return;
+        }
+        LContext.StrideInAir = false;
+
+        HitOffsetDecompose(hitFromRoot);
+    }
+
+    private void FindIkToWalkPosition() // check along the root to tip axis for the ground to step to smoothly
+    {
+        RaycastHit hitFromRoot;
+
+        Vector3 tipDir = (LContext.ThisIkConstraint.data.tip.position - LContext.ThisLegTransform.position).normalized * LContext.WaistToDownDist;
+        hitFromRoot = Co.PointRaycast(tipDir, LContext.ThisLegTransform.position);
+        //Debug.DrawRay(LContext.ThisLegTransform.position, tipDir,Color.red,1);
         if (hitFromRoot.collider == null)
         {
             LContext.StrideInAir = true;
@@ -177,7 +202,6 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
 
     protected void SetIkTarget(Vector3 position, Quaternion rotation)
     {
-        //LContext.ThisLegTransform.position
         LContext.LockedPosition = position;
         LContext.LockedRotation = rotation;
     }
@@ -188,13 +212,22 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
         LContext.ThisTargetTransform.rotation = LContext.LockedRotation * LContext.OriginalFootRot;
     }
 
+    protected void InstantIkTarget()
+    {
+        HoldIkTarget();
+        Co.RigBuild.SyncLayers(); // Push new target position
+
+        Co.RigBuild.graph.Evaluate(0f); // Resolve Ik data
+        
+    }
+
     private void HitOffsetDecompose(RaycastHit rayHit)
     {
         //save LastStepPos
         if (LContext.LastStepPos == Vector3.zero)
             LContext.LastStepPos = rayHit.point;
         else
-            LContext.LastStepPos = LContext.StepPos; // Step Pos before update
+            LContext.LastStepPos = LContext.StepPos; // Step Pos before updating it
         LContext.StepPos = rayHit.point;
 
         Co.StepNormal[LContext.Side] = rayHit.normal;
@@ -227,24 +260,34 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
 
     protected void AirToWalkExitPrep()
     {
-        Vector3 aproachTrackDir;
+        InstantIkTarget();
         if (Co.Tracking)
-            aproachTrackDir = Co.TrackPoint - Co.FootDetectorTrans;
-        else
-            aproachTrackDir = -Co.RootTransform.up;
-        LContext.FindFootNormal(aproachTrackDir);
-        Co.CalculateStride();
-        FindIkStepPosition(Co.FrontalStride);
+        {
+            LContext.FindFootNormal(-Co.TrackPoint + Co.FootDetectorTrans);
+        }
+
+        if (!Co.Tracking || LContext.ThisLegNormal == Vector3.zero) // recheck if first rayspherecast zero
+        {
+            LContext.FindFootNormal(LContext.FindRayDirGeneric());
+        }
+
+        FindIkToWalkPosition();
     }
 
     protected void AirToWalkExitChecks()
     {
         if (LContext.ThisLegNormal != Vector3.zero)
         {
-            LContext.StridePos = LContext.ThisLegPoint;
-            LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up,LContext.ThisLegNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootTransform.forward, Vector3.up));
+            LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up, LContext.ThisLegNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, Vector3.up));
+            LContext.StridePos = LContext.StepPos + CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegNormal); // anti clip rise
+            //LContext.StridePos = LContext.ThisLegPoint;
+        }
+        else
+        {    
+            throw new System.Exception("AirToWalkExitChecks zero LegNormal :" + LContext.ThisIkConstraint.data.tip.position);
         }
         SetIkTarget(LContext.StridePos, LContext.StrideRotation);
+        HoldIkTarget();
         LContext.LastStepPos = Vector3.zero;
         LContext.AirFrontLeg = LegContext.FrontLeg.UNSET;
         Co.Mr.WallDistanceNormal = Vector3.zero;
@@ -252,8 +295,9 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
 
     protected void ResToWalkExitChecks()
     {
-
+        Debug.Log("ResToWalk");
         SetIkTarget(LContext.StridePos, LContext.StrideRotation);
+        HoldIkTarget();
         LContext.AirFrontLeg = LegContext.FrontLeg.UNSET;
         Co.Mr.WallDistanceNormal = Vector3.zero;
     }
@@ -261,25 +305,5 @@ public abstract class LegState : BaseState<LegStateMachine.ELegState>
     protected void WalkToAirExitChecks()
     {
         Co.ResetPlayerNormal();
-    }
-
-    protected void AirCollisionCast(Vector3 lerpWPos, out Vector3 applyWPos, out bool collision, out Vector3 collisionNormal)
-    {
-        RaycastHit hitFromRoot = LContext.GetStepPointRaycast(lerpWPos - LContext.ThisLegTransform.position, LContext.ThisLegTransform.position);
-        
-        collision = hitFromRoot.collider != null;
-        collisionNormal = hitFromRoot.normal;
-        if (!collision)
-        {
-            applyWPos = lerpWPos;
-            return;
-        }
-        
-        //Move apply pos up to surface
-        Vector3 shiftToSurface = Vector3.Project(hitFromRoot.point - lerpWPos, collisionNormal);
-        applyWPos = lerpWPos + shiftToSurface; // does not include antiClipRise
-        Debug.Log("dis " + (hitFromRoot.point - lerpWPos));
-        return;
-        
     }
 }

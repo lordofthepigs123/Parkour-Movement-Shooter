@@ -59,13 +59,13 @@ public class LedgeDraw : MonoBehaviour
 
         if (canForwardBoost)
         {
-            if (!Physics.Raycast(transform.position + transform.up * FwdCheckOffset, -cm.wallNormal, out rayHit, FwdRange, obstacleLayer)) //# position? // secondary check#
+            if (!Physics.Raycast(transform.position + transform.up * FwdCheckOffset, -cm.SurfaceNormal, out rayHit, FwdRange, obstacleLayer)) //# position? // secondary check#
             {
                 Debug.Log("Fwd Ledge Boost");
                 canForwardBoost = false;
                 canBoost = false;
                 //add forward force over the top
-                rb.AddForce(-cm.wallNormal * ledgeFwdForce, ForceMode.Impulse);
+                rb.AddForce(-cm.SurfaceNormal * ledgeFwdForce, ForceMode.Impulse);
             }
         }
 
@@ -76,7 +76,7 @@ public class LedgeDraw : MonoBehaviour
             return;
 
         //Debug.DrawRay(transform.position, -cm.wallNormal * FwdRange, Color.yellowNice);
-        if (!Physics.Raycast(transform.position, -cm.wallNormal, out _rayHit, FwdRange, obstacleLayer))
+        if (!Physics.Raycast(transform.position, -cm.SurfaceNormal, out _rayHit, FwdRange, obstacleLayer))
             return;
 
         Vector3 checkPos = new Vector3 (transform.position.x, cam.position.y + aboveCheckDis, transform.position.z);
@@ -84,7 +84,7 @@ public class LedgeDraw : MonoBehaviour
 
         //Debug.DrawRay(checkPos - cm.wallNormal * FwdDownRange/2, Vector3.down * (heightDif - sphereRadius), Color.purple);
 
-        if (!Physics.Raycast(checkPos - cm.wallNormal * FwdDownRange/2, Vector3.down, out _rayHit, heightDif - sphereRadius, obstacleLayer))//check down if platform exists
+        if (!Physics.Raycast(checkPos - cm.SurfaceNormal * FwdDownRange/2, Vector3.down, out _rayHit, heightDif - sphereRadius, obstacleLayer))//check down if platform exists
             return;
         if (_rayHit.normal != Vector3.zero && Vector3.Angle(_rayHit.normal, Vector3.up) > tolerateTopAngle)
             return;

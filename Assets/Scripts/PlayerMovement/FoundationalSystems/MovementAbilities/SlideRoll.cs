@@ -33,6 +33,7 @@ public class SlideRoll : PhysicsBody
     private PlayerCam pc;
     private PlayerMovement pm;
     private WallRunning wr;
+    private HeatHandler hh;
 
     public SRState state;
 
@@ -54,6 +55,7 @@ public class SlideRoll : PhysicsBody
         cm = GetComponent<PlayerColliderManager>();
         pm = GetComponent<PlayerMovement>();
         wr = GetComponent<WallRunning>();
+        hh = GetComponent<HeatHandler>();
     }
 
     private void Update()
@@ -169,8 +171,8 @@ public class SlideRoll : PhysicsBody
         state = SRState.rolling;
 
         ratio = Mathf.Clamp(ratio,0,1);//how much already complete#
-        moveDirection = ih.PlaneTwistDir(cm.wallNormal, ih.baseInputDir);//set direction
-        spin_Axis = Quaternion.AngleAxis(90, cm.wallNormal) * moveDirection.normalized;
+        moveDirection = ih.PlaneTwistDir(cm.SurfaceNormal, ih.baseInputDir);//set direction
+        spin_Axis = Quaternion.AngleAxis(90, cm.SurfaceNormal) * moveDirection.normalized;
         //Debug.DrawRay(transform.position, moveDirection * 5, Color.red, 1);
         //calculate time
         float currentRollTime = Mathf.Lerp(minRollTime, maxRollTime, ratio);
@@ -191,9 +193,11 @@ public class SlideRoll : PhysicsBody
 
         Vector3 netForce = moveDirection.normalized * rollForce;//base boost force
         netForce.y -= netForce.y * upForceRemMult;
-        netForce -= cm.wallNormal * StickForce;//force towards surface
+        netForce -= cm.SurfaceNormal * StickForce;//force towards surface
         //addforce
         rb.AddForce(netForce, ForceMode.Force);
+        hh.AddContactFrictionForce(netForce);
+
         desiRotation = Quaternion.AngleAxis(360 * applyRatio, spin_Axis) * orientation.rotation;
         movementForces(0.5f);
     }
@@ -223,7 +227,7 @@ public class SlideRoll : PhysicsBody
 
         rb.angularVelocity *= 0.2f;
         rb.linearVelocity *= 1.2f;//speed boost
-        moveDirection = ih.PlaneTwistDir(cm.wallNormal, ih.baseInputDir);//save direction
+        moveDirection = ih.PlaneTwistDir(cm.SurfaceNormal, ih.baseInputDir);//save direction
         cm.ChangeCol(PlayerColliderManager.ActiveCol.Sphere);//shrink
         state = SRState.sliding;
         sm.sliding = true;
@@ -231,19 +235,19 @@ public class SlideRoll : PhysicsBody
     }
     private void CamNormalTilt()
     {
-        float newAngle = normalTiltGraph.Evaluate(Vector3.Angle(Vector3.up, cm.wallNormal)/180) * 180; // transform current difference angle along graph
-        Vector3 tempTangent = Vector3.Cross(Vector3.up, cm.wallNormal);
+        float newAngle = normalTiltGraph.Evaluate(Vector3.Angle(Vector3.up, cm.SurfaceNormal)/180) * 180; // transform current difference angle along graph
+        Vector3 tempTangent = Vector3.Cross(Vector3.up, cm.SurfaceNormal);
         Vector3 newAxis;
         if (tempTangent == Vector3.zero)
-            newAxis = Vector3.Dot(Vector3.up, cm.wallNormal) * Vector3.up;
+            newAxis = Vector3.Dot(Vector3.up, cm.SurfaceNormal) * Vector3.up;
         else
             newAxis = Quaternion.AngleAxis(newAngle, tempTangent) * Vector3.up;
-        pc.DoTilt(newAxis, 2, GetHashCode());
+        pc.DoTilt(newAxis, 2, this);
     }
 
     private void NormalChange()
     {
-        checkWallNormal = cm.wallNormal;
+        checkWallNormal = cm.SurfaceNormal;
         CamNormalTilt();
     }
 
@@ -254,11 +258,11 @@ public class SlideRoll : PhysicsBody
         angFriction = 50; // # temporary
         spdMult_ang = 30; // # temporary
         
-        if (checkWallNormal != cm.wallNormal)
+        if (checkWallNormal != cm.SurfaceNormal)
             NormalChange();
         
-        Vector3 slideTiltAxis = Vector3.Cross(transform.rotation * Vector3.forward, cm.wallNormal).normalized;
-        desiRotation = Quaternion.AngleAxis(45, slideTiltAxis) * Quaternion.FromToRotation(Vector3.up, cm.wallNormal) * orientation.rotation;//set lean back when sliding
+        Vector3 slideTiltAxis = Vector3.Cross(transform.rotation * Vector3.forward, cm.SurfaceNormal).normalized;
+        desiRotation = Quaternion.AngleAxis(45, slideTiltAxis) * Quaternion.FromToRotation(Vector3.up, cm.SurfaceNormal) * orientation.rotation;//set lean back when sliding
         //Debug.DrawRay(transform.position, desiRotation * Vector3.up * 5, Color.black, 0.1f);
 
         //apply forces
@@ -270,7 +274,7 @@ public class SlideRoll : PhysicsBody
             //calculate force that cancels some forces that are perpendicular to moveDirection
             float velMult = Vector3.Project(rb.linearVelocity, moveDirection).magnitude;
             velMult = 1 / (1 + Mathf.Pow(slideFuncBase, -velMult + slideFuncCrit));// 1 / (1 + c ^ -(x - b))
-            resistForce = -Vector3.Project(resistForce, Quaternion.AngleAxis(90, cm.wallNormal) * moveDirection) * velMult;
+            resistForce = -Vector3.Project(resistForce, Quaternion.AngleAxis(90, cm.SurfaceNormal) * moveDirection) * velMult;
             resistForce -= Vector3.Project(rb.linearVelocity, resistForce.normalized) * velMult;
             resistForce += Physics.gravity * (1 - velMult) * gravMult; //punish force
 
@@ -287,13 +291,14 @@ public class SlideRoll : PhysicsBody
         if (tempAngle < pm.maxSlopeAngle && tempAngle > pm.minSlopeAngle)//slope accel
         {
             Vector3 slopeNormal2d = new Vector3(pm.slopeNormal.x, 0, pm.slopeNormal.z).normalized;
-            Vector3 slopeForce = Vector3.ProjectOnPlane(slopeNormal2d, cm.wallNormal).normalized * slopeMult * Mathf.Sin(tempAngle * 2 * Mathf.Deg2Rad);
+            Vector3 slopeForce = Vector3.ProjectOnPlane(slopeNormal2d, cm.SurfaceNormal).normalized * slopeMult * Mathf.Sin(tempAngle * 2 * Mathf.Deg2Rad);
             netForce += slopeForce;
             //Debug.DrawRay(transform.position, slopeForce * 2, Color.blue);
             //Debug.DrawRay(transform.position, Vector3.ProjectOnPlane(slopeNormal2d, cm.wallNormal).normalized * 2, Color.green);
         }
-        netForce -= cm.wallNormal * StickForce;
+        netForce -= cm.SurfaceNormal * StickForce;
         rb.AddForce(netForce, ForceMode.Force);//force towards surface
+        hh.AddContactFrictionForce(netForce);
 
         movementForces(1);
         angularResistance();
@@ -306,10 +311,10 @@ public class SlideRoll : PhysicsBody
         sm.slidingOnSlope = false;
         exitTimer = exitTimeBase;
         state = SRState.exiting;
-        pc.RemoveTilt(GetHashCode());
+        pc.RemoveTilt(this);
 
         //suck to wall
-        rb.AddForce(-cm.wallNormal, ForceMode.Impulse);
+        rb.AddForce(-cm.SurfaceNormal, ForceMode.Impulse);
     }
 /*
     private void freeze()
