@@ -16,7 +16,8 @@ public class WallRunning : MonoBehaviour
     [Header("Constants")]
     [SerializeField] float enterTime;//bounce time
     [SerializeField] float velDelayTime;//bounce time
-    public float exitWallTime;
+    [SerializeField] float baseExitWallTime;
+    [SerializeField] float MaxAddExitTime;
     [SerializeField] private float camTilt;
     [SerializeField] private float transBoostCD;
     [SerializeField] float wallStickForce; // stick when 90 degrees
@@ -46,8 +47,6 @@ public class WallRunning : MonoBehaviour
     [Header("Impulses")]
     [SerializeField] float wallJumpUpForce;
     [SerializeField] float wallJumpOffForce;
-    [SerializeField] float wallJumpAmount;
-    [SerializeField] [Range(0,1)] float neutralJumpMult;
     [SerializeField] float SPBoostMult;
     [SerializeField] float SPVertRatio;
     [SerializeField] float enterBoostVert;
@@ -63,12 +62,10 @@ public class WallRunning : MonoBehaviour
     [HideInInspector] public bool bounce;
     [SerializeField] private float wallRunStrength;
     [SerializeField] private float overallStrengthDecay;
-    [SerializeField] private float resultingStrengthMult;
+    [SerializeField] private float resultingStrengthMult; // 0 - 1
     private float enterTimer;
     private float velDelayTimer;
-    private float jumpRemaining;
     private float inputAlgn;
-    private float oriDot;
 
     private Vector3 inputDir;
     private Vector3 wallInputDir;
@@ -94,18 +91,16 @@ public class WallRunning : MonoBehaviour
     [SerializeField] Transform right_Foot;
     [SerializeField] PlayerCam pc;
 
-    private PlayerStateMachine sm;
+    private MovementStateInterface si;
     private Rigidbody rb;
     private Wedge wedge;
     private InputHandler ih;
     private PlayerColliderManager cm;
     private HeatHandler hh;
-    private MainRagdollHandeler rh;
 
     public enum WallState
     {
         idle,
-        neutral,
         upRunning,
         downRunning,
         horizontalRunning,
@@ -115,12 +110,11 @@ public class WallRunning : MonoBehaviour
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
-        sm = GetComponent<PlayerStateMachine>();
+        si = GetComponent<MovementStateInterface>();
         wedge = GetComponent<Wedge>();
         ih = GetComponent<InputHandler>();
         cm = GetComponent<PlayerColliderManager>();
         hh = GetComponent<HeatHandler>();
-        rh = GetComponent<MainRagdollHandeler>();
 
         lastVel = Vector3.zero;
         lastNormal = Vector3.zero;
@@ -140,7 +134,7 @@ public class WallRunning : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (state == WallState.idle || state == WallState.exitingWall || state == WallState.neutral)
+        if (state == WallState.idle || state == WallState.exitingWall)
             return;
         
         WallRunMovement();
@@ -244,35 +238,16 @@ public class WallRunning : MonoBehaviour
         inputAlgn = Vector3.Angle(inputDir, Vector3.ProjectOnPlane(_wallNormal, Vector3.up)) / 90 - 1; // angle ratio -1 (away, down) to 1 (towards, up)
         wallVel = Vector3.ProjectOnPlane(rb.linearVelocity, _wallNormal);
         float velDot = Vector3.Dot(orientation.forward, wallVel);
-        oriDot = Vector3.Dot(wallVel.normalized, cm.TangentWall) * Mathf.Abs(velDot) / velDot; // dot of input to wall velocity
     }
 
     private void StateMachine()
     {
-        //reset counts
-        if (cm.TouchingGround || sm.wedgeGrabing)
-        {
-            jumpRemaining = wallJumpAmount;
-        }
-
         //get inputs direction
         inputDir = ih.baseInputDir;
 
         //transition
         bool currentVelPass = Vector3.Project(lastVel,Vector3.ProjectOnPlane(-cm.TransNewNormal,lastNormal).normalized).magnitude > minTransVel;
         transition = cm.MultiContact && currentVelPass;
-        
-        if (state == WallState.neutral)
-        {
-            if (ih.ikeySPACE && !ih.activatedSPACE && proximWall) // check inputs and if feet in proximity raycast#
-            {
-                ih.activatedSPACE = true;
-                WallJump();
-                return;
-            }
-            LeaveCheck();
-            return;
-        }
 
         if (state == WallState.upRunning || state == WallState.downRunning || state == WallState.horizontalRunning)
         {
@@ -284,20 +259,6 @@ public class WallRunning : MonoBehaviour
             }
 
             StateCheck();
-
-            if (state != WallState.downRunning)
-                return;
-
-            if (inputAlgn < 0)
-            {
-                sm.wallRunningDown = true;
-                sm.wallResistDown = false;
-            }
-            else
-            {
-                sm.wallResistDown = true;
-                sm.wallRunningDown = false;
-            }
             return;
         }
         else
@@ -324,7 +285,7 @@ public class WallRunning : MonoBehaviour
         }
 
         //from other into wall
-        if (cm.TouchingGround || sm.sliding || sm.rolling || wedge.holding)
+        if (cm.TouchingGround || si.sliding || si.rolling || wedge.holding)
         {
             enterTimer = enterTime;
             return;
@@ -336,21 +297,17 @@ public class WallRunning : MonoBehaviour
             {
                 bounce = true;
             }
-            else if (!bounce && jumpRemaining > 0)
+            else if (!bounce)
             {
                 StateCheck();
             }
-            if (jumpRemaining > 0)
+            else
             {
                 enterTimer -= Time.deltaTime;
                 if (bounce && enterTimer < 0)
                 {
                     StateCheck();
                 }
-            }
-            else// no jumps left
-            {
-                state = WallState.neutral;
             }
         }
         else
@@ -409,7 +366,7 @@ public class WallRunning : MonoBehaviour
 
     private bool LeaveCheck()
     {
-        bool conditions = !proximWall || cm.TouchingGround || wedge.holding || wedge.exitingWedge || sm.rolling || sm.sliding;
+        bool conditions = !proximWall || cm.TouchingGround || wedge.holding || wedge.exitingWedge || si.rolling || si.sliding;
         if (conditions)
         {
             ExitWall();
@@ -458,19 +415,17 @@ public class WallRunning : MonoBehaviour
     {
         state = WallState.horizontalRunning;
 
-        sm.wallRunningDown = false;
-        sm.wallResistDown = false;
-        sm.wallRunningUp = false;
-        sm.wallRunning = true;
+        si.wallRunningDown = false;
+        si.wallRunningUp = false;
+        si.wallRunning = true;
         CamWallTilt();
     }
 
     private void StopWallRun()
     {
-        sm.wallRunningDown = false;
-        sm.wallResistDown = false;
-        sm.wallRunningUp = false;
-        sm.wallRunning = false;
+        si.wallRunningDown = false;
+        si.wallRunningUp = false;
+        si.wallRunning = false;
 
         pc.RemoveTilt(this);
     }
@@ -479,10 +434,9 @@ public class WallRunning : MonoBehaviour
     {
         state = WallState.upRunning;
 
-        sm.wallRunningDown = false;
-        sm.wallResistDown = false;
-        sm.wallRunning = true;
-        sm.wallRunningUp = true;
+        si.wallRunningDown = false;
+        si.wallRunning = true;
+        si.wallRunningUp = true;
         CamWallTilt();
     }
 
@@ -490,8 +444,9 @@ public class WallRunning : MonoBehaviour
     {
         state = WallState.downRunning;
 
-        sm.wallRunningUp = false;
-        sm.wallRunning = true;
+        si.wallRunningDown = true;
+        si.wallRunningUp = false;
+        si.wallRunning = true;
         CamWallTilt();
     }
     private void WallRunMovement()
@@ -500,21 +455,21 @@ public class WallRunning : MonoBehaviour
 
         //stick forces
         Vector3 stickForce = (1 + Vector3.Dot(Vector3.up, _wallNormal) * resultingStrengthMult) * wallStickForce * -_wallNormal; // stronger stick on tilted wall
-        if (rh.AngularDif > minAngleDif)
+        if (si.AngularDif > minAngleDif)
             stickForce += AntiAngVelStick();
         netForce += stickForce;
 
         // resistance
         Vector3 netResist;
         Vector3 velVert = Vector3.Project(rb.linearVelocity, cm.UpWall);
-        float velAng = 1 - Vector3.Angle(wallInputDir, velVert.normalized)/90;
+        float velAng = 1 - Vector3.Angle(wallInputDir, velVert.normalized)/90; // -1 - 1
         // resistance vertical
         float drag = dragUpWall;
         if (velVert.y < 0)
             drag = dragDownMult;
         float applyDragMult;
-        float modApply = -Mathf.Pow(1 - resultingStrengthMult, uniDragPow);
-        applyDragMult = (velAng < 0) ? velAng : modApply;
+        float modApply = -Mathf.Pow(1 - resultingStrengthMult, uniDragPow);  // -1 - 0
+        applyDragMult = (velAng < 0) ? velAng : modApply; // always negative
         netResist = drag * applyDragMult * (Mathf.Pow(velVert.magnitude, 2) + dragMinimumMult) * velVert.normalized;
 
         Vector3 velHori = Vector3.Project(rb.linearVelocity, cm.TangentWall);
@@ -603,19 +558,10 @@ public class WallRunning : MonoBehaviour
     public void WallJump()
     {
         SPready = true;//engage additional upward forces
-        if (jumpRemaining > 0)
-            jumpRemaining -= 1;
         
         ExitWall();
 
         Vector3 forceToApply = Vector3.up * wallJumpUpForce + _wallNormal * wallJumpOffForce; //#
-        //Debug.Log(forceToApply.magnitude);
-        if (jumpRemaining > 0)
-        {
-            jumpRemaining -= 1;
-            forceToApply *= neutralJumpMult;
-        }
-        //add force
         rb.AddForce(forceToApply, ForceMode.Impulse);
     }
 
@@ -623,7 +569,7 @@ public class WallRunning : MonoBehaviour
     {
         state = WallState.exitingWall;
         exitingWall = true;
-        exitWallTimer = exitWallTime;
+        exitWallTimer = ExitWallTime();
 
         //resets
         bounce = false;
@@ -749,6 +695,11 @@ public class WallRunning : MonoBehaviour
         Vector3 tempTangent = Vector3.Cross(Vector3.up, _wallNormal);
         Vector3 newAxis = Quaternion.AngleAxis(camTilt, tempTangent) * Vector3.up;
         pc.DoTilt(newAxis, 1, this);
+    }
+
+    public float ExitWallTime()
+    {
+        return baseExitWallTime + (1 - resultingStrengthMult) * MaxAddExitTime; // more exit time when lower strength
     }
     
 }

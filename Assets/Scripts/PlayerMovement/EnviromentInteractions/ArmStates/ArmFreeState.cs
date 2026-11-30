@@ -26,4 +26,5 @@ public class ArmFreeState : ArmState
     {
         return StateKey;
     }
+    public override void FixedUpdateState(){}
 }

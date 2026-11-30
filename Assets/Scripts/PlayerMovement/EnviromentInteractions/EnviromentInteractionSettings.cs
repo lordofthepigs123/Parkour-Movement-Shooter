@@ -19,7 +19,8 @@ public class EnviromentInteractionSettings
     public CapsuleCollider RootCollider;
     
     [Header("Striding control")]
-    public MainRagdollHandeler Mr;
+    public MovementStateInterface Si;
+    public PlayerColliderManager Cm;
     public LayerMask GroundLayer;
     public float MaxVelocityMod;
     public AnimationCurve StrideBACCurve;
@@ -36,12 +37,13 @@ public class EnviromentInteractionSettings
     [Range(1,2)] public float ResetDurMod; 
     public float IkEnterDur;
     public float IkExitDur;
-    [Range(0,1)] public float MinCompleteRatio;
     public AnimationCurve StrideCurve;
     public AnimationCurve FootRotCurve;
     public AnimationCurve StrideHeightCurve;
     public float MinCenterDisplacement;
+    public float MinCDisDecay;
     public float MaxReverseSpeed;
+    public float MinAproxerVel;
     public float SpeedLimiterThreshold;
     public float StepDirThresholdBuf;
     public float SmoothNormalMult;

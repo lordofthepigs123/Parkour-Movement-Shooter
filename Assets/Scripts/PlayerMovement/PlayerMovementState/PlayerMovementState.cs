@@ -1,27 +1,43 @@
 using UnityEngine;
+using EMoveState = PlayerStateMachine.EMovementState;
 
-public abstract class PlayerMovementState : BaseState<PlayerStateMachine.EMovementState>
+public abstract class PlayerMovementState : BaseState<EMoveState>
 {
     //The Side variable of class instance is set as = LContext.Side
-    [SerializeField] protected bool Freeze;
-    [SerializeField] protected float MoveSpeed;
-    [SerializeField] protected bool FwdLocked;
-    protected Rigidbody Rb;
-    protected PlayerCam Pc;
     protected MovementContext Context;
 
-    public PlayerMovementState(MovementContext _context ,Rigidbody rb, PlayerCam pc ,PlayerStateMachine.EMovementState stateKey) : base(stateKey)
+    public PlayerMovementState(MovementContext _context, EMoveState stateKey) : base(stateKey)
     {
         Context = _context;
-        Rb = rb;
-        Pc = pc;
     }
 
-    public override void EnterState()
+    protected EMoveState DetermineNextMState()
     {
-        if (Freeze)
-            Rb.linearVelocity = Vector3.zero;
-        Pc.fwdLocked = FwdLocked;
+        foreach (EMoveState state in Context.MovementStates)
+        {
+            if (Context.MStateConditions[state]())//check each condition in order of MovementStates
+                return state;
+        }
+        return EMoveState.freeze; // Error case
+    }
+
+    public override void FixedUpdateState()
+    {
+        Context.Si.FixedRbNetAccel = Context.Pb.CalcRbNetAccel();
+    }
+
+    protected float MovSpeedEval()
+    {
+
+        bool quickCon = Context.Si.resisting && !Context.Si.fDrifting;
+        // quicken input speed when resisting/slowing down at base speeds
+        float input = quickCon? 0 : Context.Rb.linearVelocity.magnitude;
+
+        // increase movement force of resist
+        float mult = Context.Si.fDrifting? Context.ResistMult : 1;
+
+        return Context.MovSpeedCurve.Evaluate(input) * mult;
+        //ResistMult
     }
 
 }

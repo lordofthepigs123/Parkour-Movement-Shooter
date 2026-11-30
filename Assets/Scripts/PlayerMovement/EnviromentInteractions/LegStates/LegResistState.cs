@@ -19,7 +19,7 @@ public class LegResistState : LegState
     public override void ExitState()
     {
         //Debug.Log("end resist ");
-        Co.Sm.resisting = false;
+        Co.Si.resisting = false;
     }
     public override void UpdateState()
     {
@@ -49,12 +49,13 @@ public class LegResistState : LegState
         }
 
         //reset to walk
-        if (!Co.Sm.resisting)
+        if (!Co.Si.resisting)
         {
             return thisEState.Search;
         }
         return StateKey;
     }
+    public override void FixedUpdateState(){}
     private void FindNextResistPosition()
     {
         Vector3 desiNormal = LContext.ThisIkConstraint.data.mid.forward;

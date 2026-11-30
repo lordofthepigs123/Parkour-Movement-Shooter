@@ -9,7 +9,7 @@ public class GrabHandler : Attacher
     [Header("Components")]
     [SerializeField] GrabEdgeDetector geFeet;
     [SerializeField] GrabEdgeDetector geCam;
-    private PlayerStateMachine sm;
+    private MovementStateInterface si;
     private PlayerColliderManager cm;
     private PlayerMovement pm;
 
@@ -27,7 +27,7 @@ public class GrabHandler : Attacher
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
-        sm = GetComponent<PlayerStateMachine>();
+        si = GetComponent<MovementStateInterface>();
         ih = GetComponent<InputHandler>();
         cm = GetComponent<PlayerColliderManager>();
         pm = GetComponent<PlayerMovement>();

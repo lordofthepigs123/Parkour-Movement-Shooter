@@ -9,7 +9,6 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] float SPboostForce;
     [SerializeField] float exitTime;
     [SerializeField] float jumpCooldown;
-    [SerializeField] float airMultiplier;
     [SerializeField] float fallMultiplier;
     [SerializeField] float minAngVel;
     [SerializeField] float angBoostMult;
@@ -20,27 +19,27 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] float resistingAng;
     [SerializeField] float resAngBuffer;
 
-    [Header("Publics")]
-    [SerializeField] private float moveSpeed => sm.moveSpeed;
-    [HideInInspector] public Vector3 slopeNormal;
-    [HideInInspector] public Vector3 LinearFFrictForce;
-    
     private RaycastHit slopeHit;
     private float exitTimer;
     private bool canJump;
-    private bool fDrifting;
     private bool readyToJump;
     private bool SPready;
     private Vector3 flatVel;
     private Vector3 moveDirection;
+    private float moveSpeed => si.MoveSpeed;
+    [HideInInspector] public Vector3 slopeNormal;
+    [HideInInspector] public Vector3 LinearFFrictForce;
+    
 
     [Header("Components")]
     private InputHandler ih;
     private PlayerColliderManager cm;
     private HeatHandler hh;
-    private PlayerStateMachine sm;
+    private MovementStateInterface si;
     private Rigidbody rb;
     [SerializeField] AngleJumpParticleManager aj;
+    [SerializeField] Transform PlayerBodyDirection;
+    [SerializeField] float playerSpeed;
 
     private void Start()
     {
@@ -48,14 +47,14 @@ public class PlayerMovement : MonoBehaviour
         ih = GetComponent<InputHandler>();
         cm = GetComponent<PlayerColliderManager>();
         hh = GetComponent<HeatHandler>();
-        sm = GetComponent<PlayerStateMachine>();
+        si = GetComponent<MovementStateInterface>();
         readyToJump = true;
     }
 
     private void FixedUpdate()
     {
         DoFFriction();
-        if (sm.restricted || sm.rolling || sm.dashing || sm.freeFalling || sm.swinging || sm.grinding || sm.accelRail)
+        if (si.restricted || si.rolling || si.dashing || si.freeFalling || si.swinging || si.grinding || si.accelRail)
         {
             return;
         }
@@ -64,13 +63,14 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
+        playerSpeed = rb.linearVelocity.magnitude;
         //koyote time
         if (exitTimer > 0 || !cm.TouchingSurface)
             exitTimer -= Time.deltaTime;
         else
         {
             exitTimer = 0;
-            sm.exitingSlope = false;
+            si.exitingSlope = false;
         }
         
         if (cm.Grounded && readyToJump)
@@ -83,7 +83,7 @@ public class PlayerMovement : MonoBehaviour
         }
 
         //Turn off gravity while on slope
-        if (!sm.wallRunning)
+        if (!si.wallRunning)
             rb.useGravity = !OnSlope();
 
         MyInput();
@@ -121,7 +121,7 @@ public class PlayerMovement : MonoBehaviour
         if (cm.TouchingSurface)
             moveDirection = ih.PlaneTwistDir(cm.SurfaceNormal, ih.baseInputDir);
 
-        if (OnSlope() && !sm.exitingSlope)
+        if (OnSlope() && !si.exitingSlope)
         {
             Vector3 applyForce = moveSpeed * GetSlopeMoveDirection(moveDirection);
 
@@ -135,9 +135,9 @@ public class PlayerMovement : MonoBehaviour
         }
 
         //Gravity while falling / short jump
-        if (sm.inAir)
+        if (si.CurrentMState == MovementStateInterface.EMovementState.air)
         {
-            rb.AddForce(moveDirection.normalized * moveSpeed * airMultiplier, ForceMode.Force);
+            rb.AddForce(moveDirection.normalized * moveSpeed, ForceMode.Force);
             if (rb.linearVelocity.y < 0)
             {
                 rb.linearVelocity += Physics.gravity * (fallMultiplier - 1) * Time.fixedDeltaTime;
@@ -145,7 +145,7 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        if (sm.wallRunningUp || sm.wallRunningDown)
+        if (si.wallRunningUp || si.wallRunningDown)
         {
             //quick strafe/adjust movement side ways when wall run up/down
             Vector3 applyForce = moveSpeed * Vector3.Project(moveDirection, cm.TangentWall);
@@ -154,7 +154,7 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        if (sm.wallRunning || sm.wallResistDown) return; // important fail safe
+        if (si.wallRunning) return; // important fail safe
 
         if (cm.Grounded)
         {
@@ -168,7 +168,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void Jump()
     {
-        sm.exitingSlope = true;
+        si.exitingSlope = true;
         exitTimer = exitTime;
         SPready = true;
 
@@ -246,13 +246,13 @@ public class PlayerMovement : MonoBehaviour
         }
         if (spd > driftSpd)
         {
-            fDrifting = true;
-            applyForce += -sm.driftFrict * rb.linearVelocity.normalized; // constant friction
+            si.fDrifting = true;
+            applyForce += -si.DriftFrict * rb.linearVelocity.normalized; // constant friction
         }
         else
         {
-            fDrifting = false;
-            applyForce += -sm.statFDrag * rb.linearVelocity; // scales with spd
+            si.fDrifting = false;
+            applyForce += -si.StatFDrag * rb.linearVelocity; // scales with spd
             //Debug.DrawRay(rb.worldCenterOfMass + Vector3.up, (-sm.statFDrag * rb.linearVelocity) * 0.04f, Color.blue);
         }
         applyForce *= rb.mass;
@@ -267,7 +267,7 @@ public class PlayerMovement : MonoBehaviour
         bool reverseAlign;
         if (moveDirection.magnitude != 0)
         {
-            float switchAngle = resistingAng + (sm.resisting? 1 : -1) * resAngBuffer;
+            float switchAngle = resistingAng + (si.resisting? 1 : -1) * resAngBuffer;
             float resAngle = Vector3.Angle(moveDirection, -Vector3.ProjectOnPlane(rb.linearVelocity, cm.SurfaceNormal));//find angle between input and -flatVel
             reverseAlign = resAngle < switchAngle;
         }
@@ -276,7 +276,14 @@ public class PlayerMovement : MonoBehaviour
             reverseAlign = false;
         }
         
-        sm.resisting = reverseAlign || sm.wallResistDown;
-        //# back resisting
+        si.resisting = reverseAlign;
+
+        if (!si.resisting)
+        {
+            si.backResist = false;
+            return;
+        }
+        //Find if resist dir behind body
+        si.backResist = Vector3.Dot(ih.baseInputDir, PlayerBodyDirection.forward) < 0;
     }
 }

@@ -43,7 +43,7 @@ public class LegAirSearchState : LegState
         if (Co.Eism.CurrentStateKey == EEnviroment.Walk || Co.Eism.CurrentStateKey == EEnviroment.Wall)
         {
             AirToWalkExitPrep(); // constant step check until LContext.StrideInAir false
-            if (!LContext.StrideInAir)
+            if (!LContext.StrideInAir && LContext.FoundFootNormal)
             {
                 AirToWalkExitChecks();
                 return thisEState.Search;
@@ -57,6 +57,7 @@ public class LegAirSearchState : LegState
         }
         return StateKey;
     }
+    public override void FixedUpdateState(){}
 
     private void FindNextIkAirPosition()
     {

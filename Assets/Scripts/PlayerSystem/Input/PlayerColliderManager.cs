@@ -48,12 +48,12 @@ public class PlayerColliderManager : MonoBehaviour
     private struct TrackedVector3
     {
         public Vector3 Vector3;
-        public int instanceID;
+        public EntityId entityID;
 
-        public TrackedVector3(Vector3 vector3, int iID)
+        public TrackedVector3(Vector3 vector3, EntityId iID)
         {
             Vector3 = vector3;
-            instanceID = iID;
+            entityID = iID;
         }
     }
 
@@ -159,7 +159,7 @@ public class PlayerColliderManager : MonoBehaviour
             {
                 if (contact.normal != null)
                 {
-                    TrackedVector3 addVec = new TrackedVector3(RoundVector3(contact.normal), collision.collider.GetInstanceID());
+                    TrackedVector3 addVec = new TrackedVector3(RoundVector3(contact.normal), collision.collider.GetEntityId());
                     colNormals.Add(addVec); // active list
                     if (MultiContact)
                         transNewNormals.Add(addVec); // temp list while multi contact
@@ -175,12 +175,12 @@ public class PlayerColliderManager : MonoBehaviour
     {
         if ((whatIsGround.value & (1 << collision.gameObject.layer)) != 0)
         {
-            int instanceID = collision.collider.GetInstanceID();
+            EntityId instanceID = collision.collider.GetEntityId();
 
             for (int i = colNormals.Count - 1; i >= 0; i--)
             {
                 // Remove all previous normals of that "collision"
-                if (colNormals[i].instanceID == instanceID)
+                if (colNormals[i].entityID == instanceID)
                 {
                     colNormals.RemoveAt(i);
                 }
@@ -195,7 +195,7 @@ public class PlayerColliderManager : MonoBehaviour
                 // Update colNormals list
                 if (contact.normal != null)
                 {
-                    colNormals.Add(new TrackedVector3(RoundVector3(contact.normal), collision.collider.GetInstanceID()));
+                    colNormals.Add(new TrackedVector3(RoundVector3(contact.normal), collision.collider.GetEntityId()));
                 }
             }
         }
@@ -220,7 +220,7 @@ public class PlayerColliderManager : MonoBehaviour
             //remove contacts that share ID with collider
             for (int i = colNormals.Count - 1; i >= 0; i--)
             {
-                if (colNormals[i].instanceID == collision.collider.GetInstanceID())
+                if (colNormals[i].entityID == collision.collider.GetEntityId())
                 {
                     //Debug.Log(colNormals[i].Vector3);
                     colNormals.RemoveAt(i);

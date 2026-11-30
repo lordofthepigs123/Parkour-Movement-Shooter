@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class LegStateMachine : StateManager<LegStateMachine.ELegState>
@@ -26,7 +27,7 @@ public class LegStateMachine : StateManager<LegStateMachine.ELegState>
     private EnviromentInteractionContext _context;
     private EnviromentInteractionContext.EBodySide _side;
     private EnviromentInteractionContext.EBodySide _otherSide;
-    public LegContext LContext;
+    [NonSerialized] public LegContext LContext;
 
     private void InitializeStates() // Add States to inherited StateManager dictionary and set initial state
     {

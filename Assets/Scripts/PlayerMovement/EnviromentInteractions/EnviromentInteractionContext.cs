@@ -87,9 +87,8 @@ public class EnviromentInteractionContext
     public Rigidbody Rb => _settings.Rb;
     public Collider RootCollider => _settings.RootCollider;
     public Transform RootBodyTransform => _settings.RootBodyTransform;
-    public MainRagdollHandeler Mr => _settings.Mr;
-    public PlayerColliderManager Cm => Mr.cm;
-    public PlayerStateMachine Sm => Mr.sm;
+    public PlayerColliderManager Cm => _settings.Cm;
+    public MovementStateInterface Si => _settings.Si;
     public LayerMask GroundLayer => _settings.GroundLayer;
     public AnimationCurve StrideBACCurve => _settings.StrideBACCurve;
     public AnimationCurve StrideFWDCurve => _settings.StrideFWDCurve;
@@ -106,13 +105,14 @@ public class EnviromentInteractionContext
     public float ResetDurMod => _settings.ResetDurMod;
     public float IkEnterDur => _settings.IkEnterDur;
     public float IkExitDur => _settings.IkExitDur;
-    public float MinCompleteRatio => _settings.MinCompleteRatio; // displacement before foot locks to postion and exits step
     public AnimationCurve StrideCurve => _settings.StrideCurve;
     public AnimationCurve FootRotCurve => _settings.FootRotCurve;
     public AnimationCurve StrideHeightCurve => _settings.StrideHeightCurve;
     public float MinCenterDisplacement => _settings.MinCenterDisplacement; // displacement before start move - should be Greater than MinActivePointDistance
+    public float MinCDisDecay => _settings.MinCDisDecay;
     public float MaxReverseSpeed => _settings.MaxReverseSpeed;
     public float SpeedLimiterThreshold => _settings.SpeedLimiterThreshold;
+    public float MinAproxerVel => _settings.MinAproxerVel;
     public float StepDirThresholdBuf => _settings.StepDirThresholdBuf;
     public float SmoothNormalMult => _settings.SmoothNormalMult;
     public AnimationCurve HipDisToHeight => _settings.HipDisToHeight;
@@ -190,7 +190,7 @@ public class EnviromentInteractionContext
     public Vector3 BounceOffset;
     public Vector3 LockedHipPosition; //target local postion on current frame
     public Quaternion LockedHipRotation;
-    public Vector3 CResistDirection => Mr.ResistDirection;
+    public Vector3 CResistDirection => Si.ResistDirection;
     public EBodySide MainResistSide {get; private set;}
     public bool ResOverride {get; private set;}
 
@@ -272,7 +272,7 @@ public class EnviromentInteractionContext
             sum = wdn_l;
         else
             sum = (wdn_l + wdn_r) / 2;
-        Mr.WallDistanceNormal = sum; // seter
+        Si.WallDistanceNormal = sum; // seter
 
         //Update
         WallDistanceNormal[EBodySide.LEFT] = Vector3.zero;
@@ -281,7 +281,7 @@ public class EnviromentInteractionContext
 
     public void CalcResistVars()
     {
-        Mr.ResistDirection = StrFlat(Rb.linearVelocity - RootBodyTransform.up * 0.5f).normalized;
+        Si.ResistDirection = StrFlat(Rb.linearVelocity - RootBodyTransform.up * 0.5f).normalized;
 
         //asign sides by rotating dir 90 around wallNormal and compare against up
         Vector3 rotDir = Quaternion.AngleAxis(90, SmoothPlayerNormal) * CResistDirection;

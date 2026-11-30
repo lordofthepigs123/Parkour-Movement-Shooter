@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using DG.Tweening;
 
@@ -20,16 +18,22 @@ public class ProceduralRecoil : MonoBehaviour
     public float snappiness, returnAmount;
 
     private Vector3 currentRotation, targetRotation, targetPosition, initialGunPosition;
+    private Tweener rotateTween, gunPosTween;
 
     private void Start()
     {
         initialGunPosition = transform.localPosition;
+        rotateTween = transform.DOLocalRotate(targetRotation, Time.fixedDeltaTime * snappiness).SetAutoKill(false)
+        .Pause(); // continous rotate tween
+
+        gunPosTween = transform.DOLocalMove(targetPosition, Time.fixedDeltaTime * snappiness).SetAutoKill(false)
+        .Pause(); // continous gun Position
     }
 
     private void Update()
     {
         targetRotation = Vector3.Lerp(targetRotation, Vector3.zero, Time.deltaTime * returnAmount);
-        transform.DOLocalRotate(targetRotation, Time.fixedDeltaTime * snappiness);
+        rotateTween.ChangeEndValue(targetRotation, Time.fixedDeltaTime * snappiness, true).Restart();
         pc.DoRecoil(targetRotation, snappiness); //camera
 
         cam.localRotation = Quaternion.Euler(currentRotation);
@@ -48,14 +52,14 @@ public class ProceduralRecoil : MonoBehaviour
     private void back()
     {
         targetPosition = Vector3.Lerp(targetPosition, initialGunPosition, Time.deltaTime * returnAmount);
-        transform.DOLocalMove(targetPosition, Time.fixedDeltaTime * (snappiness*100/ps.weight.Value));
+        gunPosTween.ChangeEndValue(targetPosition, Time.fixedDeltaTime * snappiness, true).Restart();
     }
 
     private void recoilBoost()
     {
         if (!cm.Grounded)
         {
-            float newBoostForce = boostForce / ps.weight.Value * 100;
+            float newBoostForce = boostForce;
             rb.AddForce(-cam.forward * newBoostForce, ForceMode.Impulse);
             cc.onRecoilBoost();
         }

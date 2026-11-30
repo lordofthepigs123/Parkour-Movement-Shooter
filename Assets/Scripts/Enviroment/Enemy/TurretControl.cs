@@ -1,7 +1,6 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using DG.Tweening;
+using System;
 
 public class TurretControl : MonoBehaviour
 {
@@ -16,10 +15,12 @@ public class TurretControl : MonoBehaviour
     private Vector3  playerPos;
     private float distance;
     private float nextFire;
+    private Tweener lookTween;
 
     private void Start()
     {
         player = GameObject.FindGameObjectWithTag("Player").GetComponent<Rigidbody>();
+        lookTween = head.DOLookAt(playerPos, 0).SetAutoKill(false).Pause();
     }
 
     private void Update()
@@ -31,7 +32,7 @@ public class TurretControl : MonoBehaviour
         {
             Quaternion desi = Quaternion.Euler((playerPos - transform.position).normalized);
             float angle = Quaternion.Angle(head.rotation, desi);
-            head.DOLookAt(playerPos, angle/100); // add constraints
+            lookTween.ChangeEndValue(playerPos, angle/100, true).Restart(); // add constraints
             if(Time.time >= nextFire)
             {
                 nextFire = Time.time + fireDelay;

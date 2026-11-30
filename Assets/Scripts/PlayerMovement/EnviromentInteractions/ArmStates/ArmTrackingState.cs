@@ -37,4 +37,5 @@ public class ArmTrackingState : ArmState
     {
         return StateKey;
     }
+    public override void FixedUpdateState(){}
 }

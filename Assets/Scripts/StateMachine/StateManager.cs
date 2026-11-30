@@ -37,6 +37,14 @@ public abstract class StateManager<EState> : MonoBehaviour where EState : Enum
         }
     }
 
+    private void FixedUpdate()
+    {
+        if (CurrentState != null && nextStateKey.Equals(CurrentState.StateKey) && !IsTransitioningState)
+        {
+            CurrentState.FixedUpdateState();
+        }
+    }
+
     public void TransitionToState(EState stateKey)
     {
         IsTransitioningState = true;

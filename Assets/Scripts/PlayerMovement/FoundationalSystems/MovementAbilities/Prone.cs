@@ -7,7 +7,7 @@ public class Prone : MonoBehaviour
     [SerializeField] Transform cam;
 
     [Header("Components")]
-    private PlayerStateMachine sm;
+    private MovementStateInterface si;
     private PlayerCam pc;
     private InputHandler ih;
     private PlayerColliderManager cm;
@@ -16,7 +16,7 @@ public class Prone : MonoBehaviour
 
     private void Start()
     {
-        sm = GetComponent<PlayerStateMachine>();
+        si = GetComponent<MovementStateInterface>();
         pc = cam.GetComponent<PlayerCam>();
         ih = GetComponent<InputHandler>();
         cm = GetComponent<PlayerColliderManager>();
@@ -31,20 +31,20 @@ public class Prone : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (sm.prone) 
+        if (si.prone) 
             ProneMovement();
     }
 
     private void ProneConditons()
     {
-        bool proneCon = cm.Grounded && !sm.freeFalling && !sm.sliding && !sm.rolling && ih.heldX;
+        bool proneCon = cm.Grounded && !si.freeFalling && !si.sliding && !si.rolling && ih.heldX;
         if (proneCon)
         {
-            sm.prone = true;
+            si.prone = true;
         }
         else
         {
-            sm.prone = false;
+            si.prone = false;
         }
     }
 

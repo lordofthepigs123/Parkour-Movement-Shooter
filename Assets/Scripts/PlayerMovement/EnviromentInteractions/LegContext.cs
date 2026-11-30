@@ -48,10 +48,12 @@ public class LegContext
     public Collider StepCol;
     public Vector3 StridePos; //lerped position based on pos body og vs current / fwd stride
     public Quaternion StrideRotation;
-    public Vector3 ReferencePos; //body position at stride start
+    public Vector3 ReferencePos; //body position at stride start - Modified around body by RotationAdjust
+    public Vector3 LastReferencePos;
     public Vector3 StartPos; //foot position at stride start
     public Vector3 StartNormal; //foot position at stride start
     public Vector3 RayDirNormal; //direction used for raycast check step position, blend between currentNormal and root.up
+    public bool FoundFootNormal;
     public bool StrideInAir;
     public bool StrideOnTransition;
     public Vector3 LockedPosition; //target postion on current frame
@@ -81,9 +83,22 @@ public class LegContext
         RaycastHit temp = Context.PointRaycast(WaistToDownDist * RayDir.normalized, ThisIkConstraint.data.tip.position);
         if (temp.normal == Vector3.zero) // redo if fail
             temp = Context.PointSpherecast(WaistToDownDist * RayDir.normalized, ThisIkConstraint.data.tip.position, Context.FootNormalSphereRad);
-        Context.StrideNormal[Side] = temp.normal; // zero if still no hit
-        ThisLegPoint = temp.point; // zero if still no hit
-        RayDirNormal = -BlendBoolNormal(temp.normal, Context.RootBodyTransform.up);
+        
+        FoundFootNormal = temp.normal != Vector3.zero;
+        if (FoundFootNormal)
+        { // if foot raycast hit, set vars
+            Context.StrideNormal[Side] = temp.normal;
+            ThisLegPoint = temp.point;
+        } // use previous if still fail
+
+        RayDirNormal = -BlendBoolNormal(Context.StrideNormal[Side], Context.RootBodyTransform.up); // Used mainly in FindIkStepPosition as Raycast from StepRaycastPosition
+    }
+
+    public void SetFootNormal(RaycastHit hit)
+    {
+        Context.StrideNormal[Side] = hit.normal; // zero if still no hit
+        ThisLegPoint = hit.point; // zero if still no hit
+        RayDirNormal = -BlendBoolNormal(hit.normal, Context.RootBodyTransform.up); // Used mainly in FindIkStepPosition as Raycast from StepRaycastPosition
     }
 
     public Vector3 FindRayDirGeneric()
@@ -94,11 +109,11 @@ public class LegContext
     public Vector3 BlendBoolNormal(Vector3 from, Vector3 to)
     {
         float blendMod;
-        if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunningup)
+        if (Context.Si.CurrentMState == MovementStateInterface.EMovementState.wallrunningup)
             blendMod = Context.RayUpWallFac;
-        else if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunning)
+        else if (Context.Si.CurrentMState == MovementStateInterface.EMovementState.wallrunning)
             blendMod = Context.RayHorWallFac;
-        else if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunningdown)
+        else if (Context.Si.CurrentMState == MovementStateInterface.EMovementState.wallrunningdown)
             blendMod = Context.RayDwnWallFac;
         else
             blendMod = Context.RayNormalFac;
@@ -122,7 +137,6 @@ public class LegContext
 
     public Vector3 PointOnGround(Vector3 point)
     {
-        if (ThisLegNormal.magnitude == 0) return point;
         Vector3 pGround = point + Vector3.Project(ThisLegPoint - point, ThisLegNormal); // zero if no hit
         return pGround;
     }   
@@ -157,6 +171,7 @@ public class LegContext
 
     public void RotationAdjust()
     {
+        LastReferencePos = ReferencePos;
         // move the set reference positions for start of stride when turning camera to remain behind camera
         Quaternion adjustRot = Quaternion.FromToRotation(Vector3.ProjectOnPlane(Context.LastRootDir, StartNormal), Vector3.ProjectOnPlane(Context.RootBodyTransform.forward, StartNormal));
         ReferencePos = RotateAroundPoint(ReferencePos, Context.RootBodyTransform.position, adjustRot);

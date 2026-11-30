@@ -13,5 +13,6 @@ public abstract class BaseState<EState> where EState : Enum
     public abstract void ExitState();
     public abstract void UpdateState();
     public abstract void LateUpdateState();
+    public abstract void FixedUpdateState();
     public abstract EState GetNextState();
 }

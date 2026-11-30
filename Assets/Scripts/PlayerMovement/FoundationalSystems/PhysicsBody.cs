@@ -1,27 +1,32 @@
+using System;
 using UnityEngine;
 
-public class PhysicsBody : MonoBehaviour
+[Serializable]
+public class PhysicsBody
 {
     [Header("PhysicsBody")]
-    [SerializeField] protected float verticalLength;
-    [SerializeField] protected float horizontalLength;
-    [SerializeField] protected float depthLength;
-    [SerializeField] protected float coefDrag;
-    [SerializeField] protected float freefallMeander;//free horizontal mult
-    [SerializeField] protected float freefallReduceUpMult;//free up mult
-    [SerializeField] protected float horForceMult;
-    [SerializeField] protected float fallForceMult;
-    [SerializeField] protected Transform cam;
-    [SerializeField] protected Transform orientation;
-    [SerializeField] protected Transform playerBody;
+    public float verticalLength;
+    public float horizontalLength;
+    public float depthLength;
+    public float coefDrag;
+    public float freefallMeander;//free horizontal mult
+    public float freefallReduceUpMult;//free up mult
+    public float horForceMult;
+    public float fallForceMult;
+    public float deflectionMult;
+    public Transform cam;
+    public Transform orientation;
+    public Transform playerBody;
 
-    protected Quaternion desiRotation;
-    protected Rigidbody rb;
-    [HideInInspector] public PlayerColliderManager cm;
-    protected InputHandler ih;
-    protected FreeFall ff;
-    protected float angFriction;
-    protected float spdMult_ang; // set in subclass script
+    public Quaternion desiRotation;
+    public Rigidbody rb;
+    public PlayerColliderManager cm;
+    public HeatHandler hh;
+    public InputHandler ih;
+    public FreeFall ff;
+    public float angFriction;
+    
+    public float spdMult_ang; // set in subclass script
     private Vector3 lastPoint;
     private Vector3 v_dir;
     private float area1;//front
@@ -36,7 +41,7 @@ public class PhysicsBody : MonoBehaviour
     private Vector3 air_reactF;
     private Vector3 lastVel = Vector3.zero;
 
-    protected void movementForces(float strength) // forces to point vector of up and vector of desi in same dir
+    public void movementForces(float strength) // forces to point vector of up and vector of desi in same dir
     {
         ////%%%%%%% Note : Don't use playerbody as rotation is controlled by cam
 
@@ -107,7 +112,7 @@ public class PhysicsBody : MonoBehaviour
     }
 
     /*
-        protected void pitchForces(float strength) // forces to allign the pitch(up down rotation) and yaw with desi
+        public void pitchForces(float strength) // forces to allign the pitch(up down rotation) and yaw with desi
         {
             //determine torque to get desi angle
             Vector3 t2 = Vector3.Cross(playerBody.forward, desiRotation * Vector3.forward).normalized * Mathf.Sin(Vector3.Angle(playerBody.forward, desiRotation * Vector3.forward) * Mathf.Deg2Rad / 2) * spdMult_ang * strength;
@@ -118,7 +123,7 @@ public class PhysicsBody : MonoBehaviour
         }
     */
 
-    protected void resultingForces(float forceMult, float yPlaneVelInfluence, float xzBonusCons, float resistancePercent)
+    public void resultingForces(float forceMult, float yPlaneVelInfluence, float xzBonusCons, float resistancePercent)
     {
         Vector3 v_fixed = new Vector3(rb.linearVelocity.x * yPlaneVelInfluence, rb.linearVelocity.y, rb.linearVelocity.z * yPlaneVelInfluence);
         v_dir = rb.linearVelocity.normalized;//velocity direction
@@ -179,7 +184,7 @@ public class PhysicsBody : MonoBehaviour
         resistanceCalc(resistancePercent);
     }
 
-    protected void areaCalc()//rework#
+    public void areaCalc()//rework#
     {
         //calculate frontal area
         float angle_v = Vector3.Angle(-v_dir, playerBody.up) * Mathf.Deg2Rad;//angle between horizontal side and normal
@@ -209,7 +214,7 @@ public class PhysicsBody : MonoBehaviour
 
     }
 
-    protected void angularResistance()
+    public void angularResistance()
     {
         //spin drag
         Vector3 tempDrag = -rb.angularVelocity * angFriction * Time.deltaTime;
@@ -217,7 +222,7 @@ public class PhysicsBody : MonoBehaviour
             rb.AddTorque(tempDrag, ForceMode.Force);
     }
     
-    protected void resistanceCalc(float effect)
+    public void resistanceCalc(float effect)
     {
         if (air_reactF.sqrMagnitude < Mathf.Epsilon)
             return;
@@ -232,7 +237,7 @@ public class PhysicsBody : MonoBehaviour
     }
 
     //lean centripetal force
-    protected void leanForces(Vector3 tangent, Vector3 upSpline, Vector3 leftSpline, Vector3 pointSpline, float angMult, float mouse)
+    public void leanForces(Vector3 tangent, Vector3 upSpline, Vector3 leftSpline, Vector3 pointSpline, float angMult, float mouse)
     {
         Vector3 flatVel = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z); //remove y component
         Vector3 disPoint = pointSpline - lastPoint;
@@ -283,6 +288,18 @@ public class PhysicsBody : MonoBehaviour
         //save last vel
         lastPoint = pointSpline;
     }
+
+    public Quaternion ResistAngDeflect() 
+    {
+        //tilt opposite way when slowing down
+        float accFriction = hh.ResistForces.magnitude / rb.mass;
+        float deflectionAngle = Mathf.Atan(accFriction * deflectionMult / Physics.gravity.magnitude) * Mathf.Rad2Deg;//θ = arctan(a/g)
+        //deflectionAngle *= deflectionMult;
+        //Debug.Log(deflectionAngle);
+        Vector3 tempAxis = Vector3.Cross(cm.SurfaceNormal, hh.heatFricWork.normalized).normalized;
+        Quaternion deflectQuaternion = Quaternion.AngleAxis(deflectionAngle, tempAxis);
+        return deflectQuaternion;
+    }
     
     public static void DecomposeSwingTwist(Quaternion q, Vector3 twistAxis, out Quaternion swing, out Quaternion twist)
     {
@@ -320,14 +337,14 @@ public class PhysicsBody : MonoBehaviour
         swing = q * Quaternion.Inverse(twist);
     }
 
-    protected Vector3 CalcRbNetAccel(float timeStep)
+    public Vector3 CalcRbNetAccel()
     {
-        Vector3 accel = (rb.linearVelocity - lastVel) / timeStep;
+        Vector3 accel = (rb.linearVelocity - lastVel) / Time.fixedDeltaTime;
         lastVel = rb.linearVelocity;
         return accel;
     }
 
-    protected Vector3 CollisionForces()
+    public Vector3 CollisionForces()
     {
         if (cm.ColTorque.magnitude == 0) return Vector3.zero;
 

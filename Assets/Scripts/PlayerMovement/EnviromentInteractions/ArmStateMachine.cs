@@ -21,7 +21,7 @@ public class ArmStateMachine : StateManager<ArmStateMachine.EArmState>
     private EnviromentInteractionContext _context;
     private EnviromentInteractionContext.EBodySide _side;
     private EnviromentInteractionContext.EBodySide _otherSide;
-    public ArmContext AContext;
+    [System.NonSerialized] public ArmContext AContext;
 
     private void InitializeStates() // Add States to inherited StateManager dictionary and set initial state
     {

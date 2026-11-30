@@ -1,0 +1,19 @@
+﻿<Solution>
+  <Project Path="Asm_EnviromentInteractions.csproj" />
+  <Project Path="Asm_Backend.csproj" />
+  <Project Path="Asm_Weapons.csproj" />
+  <Project Path="Unity.RenderPipelines.Core.Samples.Runtime.csproj" />
+  <Project Path="Asm_PlayerMovementState.csproj" />
+  <Project Path="Asm_UI.csproj" />
+  <Project Path="Assembly-CSharp-firstpass.csproj" />
+  <Project Path="Asm_FoundationalSystems.csproj" />
+  <Project Path="Asm_Camera.csproj" />
+  <Project Path="Asm_MovementInteraction.csproj" />
+  <Project Path="Asm_Enviroment.csproj" />
+  <Project Path="Asm_Input.csproj" />
+  <Project Path="Unity.RenderPipelines.Core.Samples.Editor.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="Asm_StateMachine.csproj" />
+  <Project Path="Asm_Enemy.csproj" />
+  <Project Path="Asm_Structures.csproj" />
+</Solution>

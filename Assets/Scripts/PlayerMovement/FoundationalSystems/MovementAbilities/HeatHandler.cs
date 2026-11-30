@@ -28,7 +28,7 @@ public class HeatHandler : MonoBehaviour
     private float vibeTimer;
 
     [Header("Components")]
-    private PlayerStateMachine sm;
+    private MovementStateInterface si;
     private PlayerMovement pm;
     private PlayerColliderManager cm;
     private Rigidbody rb;
@@ -39,7 +39,7 @@ public class HeatHandler : MonoBehaviour
 
     private void Start()
     {
-        sm = GetComponent<PlayerStateMachine>();
+        si = GetComponent<MovementStateInterface>();
         pm = GetComponent<PlayerMovement>();
         cm = GetComponent<PlayerColliderManager>();
         rb = GetComponent<Rigidbody>();

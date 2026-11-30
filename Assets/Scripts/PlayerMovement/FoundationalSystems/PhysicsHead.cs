@@ -10,7 +10,7 @@ public class PhysicsHead : MonoBehaviour
     [SerializeField] private Transform targetTransform;
     [SerializeField] private Transform playerTransform;
     [SerializeField] private Transform jointTransform;
-    [SerializeField] private Transform RotationHolderChild;
+    [SerializeField] private Transform rotationHolder;
     private ConfigurableJoint joint;
 
 
@@ -20,9 +20,10 @@ public class PhysicsHead : MonoBehaviour
         joint.connectedAnchor = playerTransform.InverseTransformPoint(jointTransform.position);
     }
 
-    private void Update()
+    private void LateUpdate()
     {
-        RotationHolderChild.rotation = targetTransform.rotation;
+        rotationHolder.position = transform.position; // this colliders position
+        rotationHolder.rotation = targetTransform.rotation;
     }
     private void FixedUpdate()
     {

@@ -5,21 +5,23 @@ public class SimpleSpine : MonoBehaviour
     [Header("SimpleSpine")]
     [SerializeField] private Transform trackedSpine;
     [SerializeField] private Transform pivotTransform;
-    [SerializeField] private Transform tipTransform;
+    [SerializeField] private Transform colTipTransform;
     [SerializeField] private float lerpMult;
     [SerializeField] private Transform tracker2;
-    private float mple2Length;
+    private float startTrackerDis;
+
     private void Start()
     {
-        mple2Length = (tipTransform.position - transform.position).magnitude;
+        startTrackerDis = (colTipTransform.position - transform.position).magnitude;
     }
+
     private void Update()
     {  
         //central tracking position: soft lerp towards simple Rig
         transform.position = OribitalPosLerp(transform.position, trackedSpine.position, lerpMult * Time.deltaTime, pivotTransform);
         //setup secondary tracking position rotation: offset tip to make bone length consistent
-        tracker2.position = PushOutPosition(transform.position, tipTransform.position, mple2Length);
-        tracker2.rotation = tipTransform.rotation;
+        tracker2.position = FindSetDistancePoint();
+        tracker2.rotation = colTipTransform.rotation;
     }
 
     private Vector3 OribitalPosLerp(Vector3 start, Vector3 end, float t, Transform orbit)
@@ -37,11 +39,9 @@ public class SimpleSpine : MonoBehaviour
         return orbit.TransformPoint(angApply * (start.normalized * newMag));
     }
 
-    private Vector3 PushOutPosition(Vector3 anchor, Vector3 pos, float mag)
+    private Vector3 FindSetDistancePoint()
     {
-        Vector3 dis = pos - anchor;
-        Vector3 pushOutPosition = anchor + dis.normalized * mag;
-
-        return pushOutPosition;
+        Vector3 scaletrackerDis = (colTipTransform.position - transform.position).normalized * startTrackerDis;
+        return transform.position + scaletrackerDis;
     }
 }

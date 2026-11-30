@@ -44,15 +44,18 @@ public class LegSearchState : LegState
             return thisEState.AirSearch;
         }
 
-        if (Co.Sm.resisting)
+        if (Co.Si.resisting)
         {
             return thisEState.Resist;
         }
 
+        Vector3 pVel = PreFlatVelocity();
+        float pSpeed = pVel.magnitude;
         float displace = LContext.DistanceToCenterFlat(LContext.ThisLegTransform.position, LContext.TranslateAdjustOnNormal(LContext.ThisTargetTransform.position, Co.TranslateMult));
+        float activeSigDisplace = Mathf.Clamp(Co.MinCenterDisplacement - pSpeed * Co.MinCDisDecay, Co.MinCenterDisplacement, 0);
         float angDis = Vector3.Angle(LContext.LockedRotation * Vector3.forward, Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, LContext.LockedRotation * Vector3.up));
         float otherDisplace = LContext.DistanceToCenterFlat(Co.LegTransform[LContext.OtherSide].position, LContext.TranslateAdjustOnNormal(Co.LegIkConstraint[LContext.OtherSide].data.target.position, Co.TranslateMult));
-        float faceDirVelDot = Vector3.Dot(Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, CurrentNormal).normalized, PreFlatVelocity().normalized);
+        float faceDirVelDot = Vector3.Dot(Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, CurrentNormal).normalized, pVel.normalized);
         bool steppingFwd = faceDirVelDot >= Co.StepDirThresholdBuf * (Co.LastStepDir == EnviromentInteractionContext.EStepDir.BACKWARD ? 1 : -1); // Step fwd or back, with margin bias towards last direction
         
         bool strideDisPassed, maxAnglePassed, significantDis, hitStepPointValid, otherFootValidPosition, overStreched, otherOverStreched, otherFootForward, otherFootFired, reseted, reverse, aReverse, rearFoot;
@@ -62,12 +65,12 @@ public class LegSearchState : LegState
         aReverse = false;
         if (steppingFwd)
         {
-            FindIkStepPosition(Co.FrontalStride);
+            FindIkStepPosition(Co.FrontalStride); // find StrideOnTransition and StrideInAir
             strideDisPassed = displace > Co.BackStride;
             otherFootForward = otherDisplace < 0;
 
             reverse = displace < -Co.FrontalStride;
-            bool slow = PreFlatVelocity().magnitude < Co.MaxReverseSpeed;
+            bool slow = pSpeed < Co.MaxReverseSpeed;
             if (!LContext.StrideOnTransition && reverse && slow) // reverse when overshot and going slowly
             {
                 steppingFwd = false;
@@ -76,12 +79,12 @@ public class LegSearchState : LegState
         }
         else
         {
-            FindIkStepPosition(Co.BackStride);
+            FindIkStepPosition(Co.BackStride); // find StrideOnTransition and StrideInAir
             strideDisPassed = displace > Co.FrontalStride;
             otherFootForward = otherDisplace < -Co.BackStride / Co.BackRunDivisor;
 
             reverse = displace < -Co.BackStride;
-            bool slow = PreFlatVelocity().magnitude < Co.MaxReverseSpeed;
+            bool slow = pSpeed < Co.MaxReverseSpeed;
             if (!LContext.StrideOnTransition && reverse && slow) // reverse when overshot and going slowly
             {
                 steppingFwd = true;
@@ -90,7 +93,7 @@ public class LegSearchState : LegState
         }
         
         maxAnglePassed = angDis > Co.MaxAngleChange; // yaw angle significant, shuffle
-        significantDis = displace > Co.MinCenterDisplacement || (reverse && displace < -Co.MinCenterDisplacement);
+        significantDis = displace > activeSigDisplace || (reverse && displace < -activeSigDisplace);
         rearFoot = displace < otherDisplace ^ reverse; // is this the foot furthest from movement dir
         hitStepPointValid = LContext.StepCol != null;
         otherFootFired = Co.LastStepSide != LContext.Side; // in alternating order
@@ -100,16 +103,14 @@ public class LegSearchState : LegState
         overStreched = (LContext.ThisLegTransform.position - LContext.ThisTargetTransform.position).magnitude > give; // vs running 
         otherOverStreched = (Co.LegTransform[LContext.OtherSide].position - Co.LegTargetTransform[LContext.OtherSide].position).magnitude > give;
 
-        // placed foot has passed stride dis from center || placed foot yaw angle sig differs from current
-        // FindIkStepPosition raycasts hit
-        // Other foot fired before this one || enough reset time from last stride
-        // Wait till other foot's stride complete || this foot is overStreched and other foot somewhat below or past center
-        bool inputFootPosSig = (strideDisPassed || aReverse && significantDis) || (otherFootValidPosition && significantDis && rearFoot) || maxAnglePassed; // 
-        //Debug.Log(significantDis + " " + rearFoot);
+        // foot behind stride dis || foot infront leg significantly || Both feet down and is back foot || foot off angle
+        bool inputFootPosSig = ((strideDisPassed || aReverse || (otherFootValidPosition && rearFoot)) && significantDis) || maxAnglePassed;
+        //Debug.Log(strideDisPassed + " " + aReverse + " " + (otherFootValidPosition && rearFoot));
+        bool valid = hitStepPointValid && !LContext.StrideInAir;
         bool alternate = otherFootFired || reseted;
         bool walkOrRunCon = otherFootValidPosition || (overStreched && (otherFootForward || otherOverStreched));
         
-        bool conditions = inputFootPosSig && hitStepPointValid && alternate && walkOrRunCon;
+        bool conditions = inputFootPosSig && valid && alternate && walkOrRunCon;
     
         if (steppingFwd && conditions)
         {
@@ -128,5 +129,6 @@ public class LegSearchState : LegState
 
         return StateKey;
     }        
+    public override void FixedUpdateState(){}
     
 } 

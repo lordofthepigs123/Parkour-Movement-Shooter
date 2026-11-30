@@ -1,9 +1,10 @@
 using UnityEngine;
 using System;
 
-public class FreeFall : PhysicsBody
+public class FreeFall : MonoBehaviour
 {
     [Header("FreeFall")]
+    [SerializeField] PhysicsBody pb = new PhysicsBody();
     [SerializeField] float exitFFTime;
     [SerializeField] float enterVelBoundary;
     [SerializeField] float friction_rot;
@@ -57,7 +58,7 @@ public class FreeFall : PhysicsBody
 
 
     [Header("Components")]
-    private PlayerStateMachine sm;
+    private MovementStateInterface si;
     private PlayerCam pc;
     private SlideRoll sr; 
     private PlayerGrind pg;
@@ -82,15 +83,15 @@ public class FreeFall : PhysicsBody
     }
     private void Start()
     {
-        ih = GetComponent<InputHandler>();
-        sm = GetComponent<PlayerStateMachine>();
-        cm = GetComponent<PlayerColliderManager>();
-        rb = GetComponent<Rigidbody>();
-        pc = cam.GetComponent<PlayerCam>();
+        pb.ih = GetComponent<InputHandler>();
+        si = GetComponent<MovementStateInterface>();
+        pb.cm = GetComponent<PlayerColliderManager>();
+        pb.rb = GetComponent<Rigidbody>();
+        pc = pb.cam.GetComponent<PlayerCam>();
         sr = GetComponent<SlideRoll>();
         pg = GetComponent<PlayerGrind>();
 
-        ff = GetComponent<FreeFall>();
+        pb.ff = GetComponent<FreeFall>();
     }
 
     private void Update()
@@ -104,52 +105,52 @@ public class FreeFall : PhysicsBody
 
     private void StateMachine()
     {
-        bool otherMode = (cm.Grounded || sm.rolling || sm.sliding || pg.lockedWithRail || sm.wallRunning || cm.TouchingSurface);
+        bool otherMode = (pb.cm.Grounded || si.rolling || si.sliding || pg.lockedWithRail || si.wallRunning || pb.cm.TouchingSurface);
 
         if (state == FallState.idle)
         {
             if ( _freeFalling || otherMode)
                 return;
-            if (ih.keySHIFT)
+            if (pb.ih.keySHIFT)
             {
-                ih.activatedSHIFT = true;
+                pb.ih.activatedSHIFT = true;
                 enterFreeFall();
             }
-            if (ih.keyX)
+            if (pb.ih.keyX)
             {
                 enterReverse();
 
-                rb.AddForce(cam.forward * kickForce, ForceMode.Impulse);
+                pb.rb.AddForce(pb.cam.forward * kickForce, ForceMode.Impulse);
                 enterFreeFall();
             }
-            if (Mathf.Abs(rb.linearVelocity.y) > enterVelBoundary)
+            if (Mathf.Abs(pb.rb.linearVelocity.y) > enterVelBoundary)
                 enterFreeFall();
             return;
         }
 
         if (_freeFalling && !otherMode)
         {
-            if (ih.keySHIFT && !ih.activatedSHIFT && !Rolling)//air rolls
+            if (pb.ih.keySHIFT && !pb.ih.activatedSHIFT && !Rolling)//air rolls
             {
-                currentRollTime = maxRollTime - Mathf.Pow(Mathf.Clamp(rb.linearVelocity.magnitude / maxVelRollTimeMod ,0,1), rollTimeMult) * (maxRollTime - minRollTime); //decrease roll time with higher vel with clamp
+                currentRollTime = maxRollTime - Mathf.Pow(Mathf.Clamp(pb.rb.linearVelocity.magnitude / maxVelRollTimeMod ,0,1), rollTimeMult) * (maxRollTime - minRollTime); //decrease roll time with higher vel with clamp
 
-                ih.activatedSHIFT = true;
-                desiRotation = calcDesiRot(false);
-                savedRotation = desiRotation;
+                pb.ih.activatedSHIFT = true;
+                pb.desiRotation = calcDesiRot(false);
+                savedRotation = pb.desiRotation;
                 faceInversed = !faceInversed;
-                if (Math.Abs(ih.keyHorizontal) > 0.3f)//start barrel roll
+                if (Math.Abs(pb.ih.keyHorizontal) > 0.3f)//start barrel roll
                 {
-                    pc.DoRoll(playerBody.up * ih.keyHorizontal, currentRollTime);
+                    pc.DoRoll(pb.playerBody.up * pb.ih.keyHorizontal, currentRollTime);
                     pc.inverse_y = !pc.inverse_y;
                     calcAngleX();
-                    rollDirx = (int)ih.keyHorizontal;//what dir will roll spin?
-                    rollDiry = (int)ih.keyVertical;
+                    rollDirx = (int)pb.ih.keyHorizontal;//what dir will roll spin?
+                    rollDiry = (int)pb.ih.keyVertical;
 
                     enterBarrelRoll();
                 }
                 else //flip forward
                 {
-                    rollDiry = (int)ih.keyVertical;//what dir will roll spin?
+                    rollDiry = (int)pb.ih.keyVertical;//what dir will roll spin?
 
                     enterRoll();
                 }
@@ -157,7 +158,7 @@ public class FreeFall : PhysicsBody
             }
             
             //air kick
-            if (ih.keyX && !ih.activatedX && canReverse)
+            if (pb.ih.keyX && !pb.ih.activatedX && canReverse)
                 enterReverse();
         }
 
@@ -192,10 +193,10 @@ public class FreeFall : PhysicsBody
                 exitRoll();
 
             standUpTimer -= Time.deltaTime;
-            sm.standUpRatio = 1 - standUpTimer / standUpTime;
+            si.standUpRatio = 1 - standUpTimer / standUpTime;
             if (standUpTimer < 0)
             {
-                sm.standingUp = false;
+                si.standingUp = false;
                 exitFreeFall();
             }
             return;
@@ -204,7 +205,7 @@ public class FreeFall : PhysicsBody
         if (otherMode)
         { 
             //start standing up
-            sm.freeFalling = false;
+            si.freeFalling = false;
             _freeFalling = false;
 
             if (pg.lockedWithRail)
@@ -217,7 +218,7 @@ public class FreeFall : PhysicsBody
             if (Rolling)
             {
                 exitFreeFall();
-                if (ih.keyHorizontal == 0 && ih.keyVertical == 0)
+                if (pb.ih.keyHorizontal == 0 && pb.ih.keyVertical == 0)
                 {
                     sr.StartSlide();
                 }
@@ -227,16 +228,16 @@ public class FreeFall : PhysicsBody
                 }
                 return;
             }
-            if (Mathf.Abs(rb.linearVelocity.y) < enterVelBoundary)//if low falling speed allow smooth transitions without rolling
+            if (Mathf.Abs(pb.rb.linearVelocity.y) < enterVelBoundary)//if low falling speed allow smooth transitions without rolling
             {
-                if (ih.heldSHIFT)
+                if (pb.ih.heldSHIFT)
                 {
                     sr.StartSlide();
                     exitFFTimer = exitFFTime/2;
                     state = FallState.exiting;
                     return;
                 }
-                if (ih.heldX)
+                if (pb.ih.heldX)
                 {
                     exitFFTimer = exitFFTime;
                     state = FallState.exiting;
@@ -247,7 +248,7 @@ public class FreeFall : PhysicsBody
             //adjust for other exits ex.Wallrunning #
             standUpTimer = standUpTime;
             state = FallState.standingUp;
-            sm.standingUp = true;
+            si.standingUp = true;
             
             return;
         }
@@ -259,12 +260,12 @@ public class FreeFall : PhysicsBody
             reversTimer -= Time.deltaTime;
             return;
         }
-        if (ih.heldSHIFT)
+        if (pb.ih.heldSHIFT)
         {
             state = FallState.upward;
             return;
         }
-        if (ih.keyVertical == 0 && ih.keyHorizontal == 0)
+        if (pb.ih.keyVertical == 0 && pb.ih.keyHorizontal == 0)
         {
             state = FallState.free;
             return;
@@ -309,10 +310,10 @@ public class FreeFall : PhysicsBody
             }
             else
             {//apply desiRot
-                movementForces(1);
+                pb.movementForces(1);
             }
 
-            resultingForces(normalForceMult, yPlaneVelInfluence, xzBonusCons, resistancePercent);
+            pb.resultingForces(normalForceMult, yPlaneVelInfluence, xzBonusCons, resistancePercent);
             //angularResistance();
             return;
         }
@@ -325,7 +326,7 @@ public class FreeFall : PhysicsBody
     public void enterFreeFall()
     {
         state = FallState.free;
-        sm.freeFalling = true;
+        si.freeFalling = true;
         _freeFalling = true;
 
         Debug.Log("enterFF");
@@ -342,7 +343,7 @@ public class FreeFall : PhysicsBody
         {
             exitFFTimer = exitFFTime;
         }
-        sm.standingUp = false;
+        si.standingUp = false;
 
         Debug.Log("exitFF");
         state = FallState.exiting;
@@ -351,19 +352,19 @@ public class FreeFall : PhysicsBody
     //WASD movement when FreeFalling
     private void freeFallMovement()
     {
-        angFriction = friction_rot;
-        spdMult_ang = speedMult_rot;
+        pb.angFriction = friction_rot;
+        pb.spdMult_ang = speedMult_rot;
 
         if (state == FallState.reversed)
         {
-            angFriction = friction_Reversed;
-            spdMult_ang = speedMult_Reversed;
+            pb.angFriction = friction_Reversed;
+            pb.spdMult_ang = speedMult_Reversed;
         }
 
         //INPUTS
-        desiRotation = calcDesiRot(false);
-        //Debug.DrawRay(transform.position, desiRotation * Vector3.up * 2, Color.purple, 3);
-        //Debug.DrawRay(transform.position, playerBody.up * 3, Color.yellow, 3);
+        pb.desiRotation = calcDesiRot(false);
+        //Debug.DrawRay(transform.position, pb.desiRotation * Vector3.up * 2, Color.purple, 3);
+        //Debug.DrawRay(transform.position, pb.playerBody.up * 3, Color.yellow, 3);
     }
 
     private void RollMovement()
@@ -378,7 +379,7 @@ public class FreeFall : PhysicsBody
         if (barrelRolling)//determine current axis of roll
         {
             spin_Axis = savedRotation * Vector3.up;
-            Vector3 axisP = playerBody.rotation * Vector3.forward;
+            Vector3 axisP = pb.playerBody.rotation * Vector3.forward;
             Vector3 axisS = savedRotation * Vector3.forward;
             Quaternion backAdjust = Quaternion.FromToRotation(axisP, axisS);
 
@@ -386,9 +387,9 @@ public class FreeFall : PhysicsBody
         }
         else
         {
-            spin_Axis = savedRollAxis;//saved orientation.right
+            spin_Axis = savedRollAxis;//saved pb.orientation.right
             /*
-            Vector3 orth_forward = playerBody.up;
+            Vector3 orth_forward = pb.playerBody.up;
             Vector3.OrthoNormalize(ref spin_Axis, ref orth_forward);
             spin_Axis = Vector3.Lerp(savedRollAxis, spin_Axis, rollOrthogonalWeight);
 
@@ -399,9 +400,9 @@ public class FreeFall : PhysicsBody
         }
 
         //weighted average
-        desiRotation = Quaternion.Slerp(desiRotation, rollRotation, rollDesiWeighting);
-        //Debug.DrawRay(transform.position, desiRotation * Vector3.up * 3, Color.purple, 3);
-        //Debug.DrawRay(transform.position, desiRotation * Vector3.right * 2, Color.green, 1);
+        pb.desiRotation = Quaternion.Slerp(pb.desiRotation, rollRotation, rollDesiWeighting);
+        //Debug.DrawRay(transform.position, pb.desiRotation * Vector3.up * 3, Color.purple, 3);
+        //Debug.DrawRay(transform.position, pb.desiRotation * Vector3.right * 2, Color.green, 1);
     }
 
 
@@ -413,7 +414,7 @@ public class FreeFall : PhysicsBody
 
     private void calcAngleX()//replace xRotation with totalx & get boundary angle for flipping
     {
-        totalx = pc.xRotation;// + ih.keyVertical * -20;
+        totalx = pc.xRotation;// + pb.ih.keyVertical * -20;
         /*
         //mod totalx
         if (totalx > 180)
@@ -422,17 +423,17 @@ public class FreeFall : PhysicsBody
             totalx += 360;
         */
 
-        xboundaryNormal = Vector3.ProjectOnPlane(rb.linearVelocity, orientation.right);
-        Quaternion lookRot = Quaternion.AngleAxis(totalx, orientation.right);
-        faceUp = Vector3.Angle(xboundaryNormal, lookRot * orientation.forward) > 90 + (faceUp? -boundaryBuff : boundaryBuff);
+        xboundaryNormal = Vector3.ProjectOnPlane(pb.rb.linearVelocity, pb.orientation.right);
+        Quaternion lookRot = Quaternion.AngleAxis(totalx, pb.orientation.right);
+        faceUp = Vector3.Angle(xboundaryNormal, lookRot * pb.orientation.forward) > 90 + (faceUp? -boundaryBuff : boundaryBuff);
         faceInversed = Mathf.Abs(totalx) > 90 + (faceInversed? -boundaryBuff : boundaryBuff);
     }
 
     private void pulseRoll()
     {
         //Roll force
-        inputDir = ih.baseInputDir;//force direction
-        rb.AddForce(inputDir * rollForce, ForceMode.Impulse);
+        inputDir = pb.ih.baseInputDir;//force direction
+        pb.rb.AddForce(inputDir * rollForce, ForceMode.Impulse);
     }
 
     private void enterRoll()
@@ -442,11 +443,11 @@ public class FreeFall : PhysicsBody
         Rolling = true;
         state = FallState.rolling;
 
-        savedRollAxis = orientation.right;
+        savedRollAxis = pb.orientation.right;
         Debug.Log("enterR");
 
         //camera effects
-        pc.DoRoll(orientation.right * rollDiry, currentRollTime);
+        pc.DoRoll(pb.orientation.right * rollDiry, currentRollTime);
     }
 
     private void enterBarrelRoll()
@@ -471,7 +472,7 @@ public class FreeFall : PhysicsBody
     private void enterReverse() // foot kick
     {
         reversTimer = reversTime;
-        ih.activatedX = true;
+        pb.ih.activatedX = true;
         canReverse = false;
 
         Invoke(nameof(cooldownReverse), reversCD + reversTime);
@@ -485,20 +486,20 @@ public class FreeFall : PhysicsBody
     {
         float desiTilt;
 
-        inputDir = ih.baseInputDir;
+        inputDir = pb.ih.baseInputDir;
                     
         resistancePercent = 1; // torque mult set
-        if (ih.heldSHIFT)//upward
+        if (pb.ih.heldSHIFT)//upward
         {
-            return Quaternion.LookRotation(-cam.up, cam.forward);
+            return Quaternion.LookRotation(-pb.cam.up, pb.cam.forward);
         }
         if (state == FallState.reversed)//reversed
         {
-            return Quaternion.LookRotation(cam.up, -cam.forward);
+            return Quaternion.LookRotation(pb.cam.up, -pb.cam.forward);
         }
         if (inputDir == Vector3.zero)//free
         {
-            return Quaternion.FromToRotation(Vector3.up, rb.linearVelocity.normalized) * orientation.rotation;
+            return Quaternion.FromToRotation(Vector3.up, pb.rb.linearVelocity.normalized) * pb.orientation.rotation;
         }
 
         if (!faceUp && !faceInversed)//fwd
@@ -517,10 +518,10 @@ public class FreeFall : PhysicsBody
         {
             desiTilt = 90;
         }
-        Vector3 rnormalVel = Vector3.ProjectOnPlane(rb.linearVelocity, orientation.right).normalized;
+        Vector3 rnormalVel = Vector3.ProjectOnPlane(pb.rb.linearVelocity, pb.orientation.right).normalized;
         float transAngle = Vector3.Angle(Vector3.down, rnormalVel) - 90;//angle -90 to 90
-        float inputWeightV = Mathf.Abs(ih.keyVertical) + 0.1f;
-        if (Vector3.Dot(rnormalVel, orientation.forward * (faceInversed ? -1 : 1) * ih.keyVertical) >= 0) //vertical ih opposes vel
+        float inputWeightV = Mathf.Abs(pb.ih.keyVertical) + 0.1f;
+        if (Vector3.Dot(rnormalVel, pb.orientation.forward * (faceInversed ? -1 : 1) * pb.ih.keyVertical) >= 0) //vertical pb.ih opposes vel
         {//bias angle towards straight
             //acceleration
             //Debug.Log(transAngle);
@@ -538,10 +539,10 @@ public class FreeFall : PhysicsBody
         //calculate effectivness of result torque
         float resistVert = Mathf.Pow(1 - Mathf.Abs(transAngle/90), 1 / resistTorqueRoot);
 
-        Vector3 fnormalVel = Vector3.ProjectOnPlane(rb.linearVelocity, orientation.forward).normalized;
+        Vector3 fnormalVel = Vector3.ProjectOnPlane(pb.rb.linearVelocity, pb.orientation.forward).normalized;
         float rollAngle = Vector3.Angle(Vector3.down, fnormalVel) - 90;//angle -90 to 90
-        float inputWeightH = Mathf.Abs(ih.keyHorizontal) + 0.1f;
-        if (Vector3.Dot(fnormalVel, orientation.right * ih.keyHorizontal) >= 0) //vertical ih opposes vel
+        float inputWeightH = Mathf.Abs(pb.ih.keyHorizontal) + 0.1f;
+        if (Vector3.Dot(fnormalVel, pb.orientation.right * pb.ih.keyHorizontal) >= 0) //vertical pb.ih opposes vel
         {//bias angle towards side-on
             //acceleration
             rollAngle = Mathf.Abs(rollAngle)/rollAngle * Mathf.Pow(Mathf.Abs(rollAngle) / 90, angBiasRoll / inputWeightH);
@@ -561,9 +562,9 @@ public class FreeFall : PhysicsBody
 
         Quaternion warpedVel = Quaternion.AngleAxis(transAngle,Vector3.Cross(Vector3.down, rnormalVel)) * Quaternion.AngleAxis(rollAngle,Vector3.Cross(Vector3.down, fnormalVel));//apply tilt & roll such that maximum effect against vel
 
-        //Debug.DrawRay(transform.position, warpedVel * orientation.rotation * Quaternion.AngleAxis(desiTilt, Vector3.right) * Vector3.up * 3, Color.red, 1);
-        //Debug.DrawRay(transform.position, warpedVel * orientation.rotation * Quaternion.AngleAxis(desiTilt, Vector3.right) * Vector3.forward * 2, Color.yellow, 1);
+        //Debug.DrawRay(transform.position, warpedVel * pb.orientation.rotation * Quaternion.AngleAxis(desiTilt, Vector3.right) * Vector3.up * 3, Color.red, 1);
+        //Debug.DrawRay(transform.position, warpedVel * pb.orientation.rotation * Quaternion.AngleAxis(desiTilt, Vector3.right) * Vector3.forward * 2, Color.yellow, 1);
         
-        return warpedVel * orientation.rotation * Quaternion.AngleAxis(desiTilt, Vector3.right);
+        return warpedVel * pb.orientation.rotation * Quaternion.AngleAxis(desiTilt, Vector3.right);
     }
 }

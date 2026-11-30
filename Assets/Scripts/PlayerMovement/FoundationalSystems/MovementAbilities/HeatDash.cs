@@ -17,14 +17,14 @@ public class HeatDash : MonoBehaviour
     [SerializeField] Transform cam;
     [SerializeField] Image heatDashIndicator;
 
-    private PlayerStateMachine sm;
+    private MovementStateInterface si;
     private HeatHandler hh;
     private InputHandler ih;
     private Rigidbody rb;
     private SlideRoll sr;
     private void Awake()
     {
-        sm = GetComponent<PlayerStateMachine>();
+        si = GetComponent<MovementStateInterface>();
         hh = GetComponent<HeatHandler>();
         ih = GetComponent<InputHandler>();
         rb = GetComponent<Rigidbody>();
@@ -79,7 +79,7 @@ public class HeatDash : MonoBehaviour
         heatDashing = true;
         canHeatDash = false;
         dashTimer = dashTime;
-        if (sm.sliding)
+        if (si.sliding)
             setInputDir = Vector3.Project(sr.moveDirection * 0.01f + ih.baseInputDir, sr.moveDirection).normalized;
         else
             setInputDir = Vector3.ProjectOnPlane(cam.forward * (ih.keyVertical + 0.01f), transform.up).normalized;//change cam -> body facing dir #

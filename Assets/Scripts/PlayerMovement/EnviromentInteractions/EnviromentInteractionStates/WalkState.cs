@@ -15,7 +15,7 @@ public class WalkState : EnviromentInteractionState
     {
         Context.GetPlayerNormal();
         Context.UpdateWallDistanceNormal();
-        CalculateStrideHipHeight();
+        CalculateGeneralHipHeight();
 
         SetHipTarget(Context.HipPos, Context.HipNormal);
         HoldHipTarget();
@@ -27,16 +27,15 @@ public class WalkState : EnviromentInteractionState
     }
     public override thisEState GetNextState()
     {
-        if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.air)
+        if (Context.Si.CurrentMState == MovementStateInterface.EMovementState.air)
         {
             //when ungrounding or jumping
             //Debug.Log("Air");
             return thisEState.Air;
         }
-        if (Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunning ||
-        Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunningup ||
-        Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallrunningdown ||
-        Context.Sm.CurrentStateKey == PlayerStateMachine.EMovementState.wallresistdown)
+        if (Context.Si.CurrentMState == MovementStateInterface.EMovementState.wallrunning ||
+        Context.Si.CurrentMState == MovementStateInterface.EMovementState.wallrunningup ||
+        Context.Si.CurrentMState == MovementStateInterface.EMovementState.wallrunningdown)
         {
             //when ungrounding or jumping
             //Debug.Log("Wall");
@@ -45,4 +44,6 @@ public class WalkState : EnviromentInteractionState
 
         return StateKey;
     }
+
+    public override void FixedUpdateState(){}
 }

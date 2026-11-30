@@ -33,7 +33,7 @@ public class PlayerBodyDirector : MonoBehaviour
             upDir = cm.SurfaceNormal;
         else
             upDir = player.up;
-        Vector3 faceDir = Vector3.ProjectOnPlane(rb.linearVelocity, upDir).normalized;
+        Vector3 faceDir = Vector3.ProjectOnPlane(rb.linearVelocity, upDir).normalized;  // # edge case 0 vel
         Vector3 flatOri = ih.PlaneTwistDir(upDir, orientation.forward);
         float dirOriDot = Vector3.Dot(faceDir, flatOri);
         if (dirOriDot < -forwardExtraBuf)
@@ -46,6 +46,6 @@ public class PlayerBodyDirector : MonoBehaviour
             faceDir = Vector3.Lerp(flatOri, faceDir, tempRatio);
         } 
 
-        transform.rotation = Quaternion.LookRotation(ih.PlaneTwistUndo(upDir, faceDir), Vector3.up);
+        transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(ih.PlaneTwistUndo(upDir, faceDir),Vector3.up), Vector3.up);
     }
 }

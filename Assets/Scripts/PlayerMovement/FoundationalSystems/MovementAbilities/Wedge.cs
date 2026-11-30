@@ -30,18 +30,14 @@ public class Wedge : MonoBehaviour
     private float angleWedge;
 
     private PlayerStats ps;
-    private Vector3 holdSpot;
+    private Vector3 wedgeHoldPoint;
     private float exitWedgeTimer;
     private float timeOnWall;
     private float moveTime = 0;
     private bool holdDetecting;
     private Rigidbody rb;
-    private PlayerStateMachine sm;
+    private MovementStateInterface si;
     private PlayerColliderManager cm;
-    private RaycastHit Hit;
-    private RaycastHit SphereHit;
-    private RaycastHit RayHit;
-    private Vector3 direction;
     private InputHandler ih;
     private bool SPadded;
     private float dashTimer;
@@ -50,7 +46,7 @@ public class Wedge : MonoBehaviour
     {
         ps = GetComponent<PlayerStats>();
         rb = GetComponent<Rigidbody>();
-        sm = GetComponent<PlayerStateMachine>();
+        si = GetComponent<MovementStateInterface>();
         cm = GetComponent<PlayerColliderManager>();
         ih = GetComponent<InputHandler>();
     }
@@ -64,39 +60,7 @@ public class Wedge : MonoBehaviour
 
     private void SubStateMachine()
     {
-        if (holding)
-        {
-            FreezeRigidBodyOnWall();
-
-            timeOnWall += Time.deltaTime;
-
-            if (timeOnWall > minTimeOnWall && ih.keySHIFT)
-                ExitHold();
-
-            if (ih.ikeySPACE)
-                StartWallDash();
-
-            if (cm.Grounded)
-                ExitHold();
-
-            Vector3 OriginPos = new Vector3(rb.position.x, rb.position.y + 1.5f, rb.position.z);
-            direction = (Hit.point - OriginPos);
-            WedgeDirection = direction.normalized;
-            if (!Physics.SphereCast(OriginPos, 0.2f, direction, out SphereHit, 1.5f, wallLayer))
-            {
-                ExitHold();
-            }
-
-        }
-        else if (exitingWedge)
-        {
-            if (exitWedgeTimer > 0)
-                exitWedgeTimer -= Time.deltaTime;
-            else
-                exitingWedge = false;
-        }
-
-        if (sm.dashing)
+        if (si.dashing)
         {
             if (ih.rkeySPACE && !SPadded)
             {
@@ -112,27 +76,57 @@ public class Wedge : MonoBehaviour
                 EndWallDash();
             }
         }
+
+        if (holding)
+        {
+            FreezeRigidBodyOnWall();
+
+            timeOnWall += Time.deltaTime;
+
+            if (timeOnWall > minTimeOnWall && ih.keySHIFT)
+                ExitHold();
+
+            if (ih.ikeySPACE)
+                StartWallDash();
+
+            if (cm.Grounded)
+                ExitHold();
+
+            Vector3 OriginPos = transform.position + Vector3.up * 1.5f;
+            Vector3 direction = wedgeHoldPoint - OriginPos;
+            WedgeDirection = direction.normalized;
+            if (!Physics.SphereCast(OriginPos, 0.2f, direction, out RaycastHit SphereHit, 1.5f, wallLayer))
+                ExitHold();
+
+        }
+        else if (exitingWedge)
+        {
+            if (exitWedgeTimer > 0)
+                exitWedgeTimer -= Time.deltaTime;
+            else
+                exitingWedge = false;
+        }
     }
 
     private void WallDetection()
     {
-        if (Physics.Raycast(cam.transform.position, cam.transform.forward, out Hit, wedgeRange, wallLayer))
+        if (Physics.Raycast(cam.transform.position, cam.transform.forward, out RaycastHit wallHit, wedgeRange, wallLayer))
         {
-            angleWedge = Vector3.Angle(Vector3.down, Hit.normal);
-            Vector3 OriginPos = new Vector3(rb.position.x, rb.position.y + 2f, rb.position.z);
+            angleWedge = Vector3.Angle(Vector3.down, wallHit.normal);
+            Vector3 OriginPos = transform.position + Vector3.up * 2;
 
             //detect angle of wall/ground
             if (angleWedge <= 91)
             {
-                direction = (Hit.point - OriginPos);
+                Vector3 direction = wallHit.point - OriginPos;
 
                 if (moveTime > 0)
                 {
                     moveTime -= Time.deltaTime;
                     holdDetecting = true;
 
-                    if (Vector3.Distance(OriginPos, Hit.point) < maxWedgeDistance)
-                        EnterHang();
+                    if (Vector3.Distance(OriginPos, wallHit.point) < maxWedgeDistance)
+                        EnterHang(wallHit.point);
                 }
                 else if (!holdDetecting)
                 {
@@ -144,14 +138,14 @@ public class Wedge : MonoBehaviour
                     ExitHold();
                 }
 
-                if (sm.wallRunning)
+                if (si.wallRunning)
                 {
                     wr.exitingWall = true;
-                    wr.exitWallTimer = wr.exitWallTime;
+                    wr.exitWallTimer = wr.ExitWallTime();
                 }
             }
-            else if (Physics.Raycast(cam.transform.position, cam.transform.forward, out Hit, maxWedgeDistance + 0.1f, wallLayer) && !cm.Grounded)
-                GroundBoost();
+            else if (Physics.Raycast(cam.transform.position, cam.transform.forward, out RaycastHit groundCheck, maxWedgeDistance + 0.1f, wallLayer) && !cm.Grounded)
+                GroundBoost(groundCheck);
             else
                 raycasting = false;
         }
@@ -159,13 +153,14 @@ public class Wedge : MonoBehaviour
             raycasting = false;
     }
 
-    private void EnterHang()
+    private void EnterHang(Vector3 wallHitPoint)
     {
         holding = true;
         raycasting = false;
-        sm.unlimited = true;
-        sm.restricted = true;
-        sm.wedgeGrabing = true;
+        si.restricted = true;
+        si.wedgeGrabing = true;
+
+        wedgeHoldPoint = wallHitPoint;
 
         if (-rb.linearVelocity.y > 0.05f)
             slipAmount = -rb.linearVelocity.y * 0.07f;
@@ -177,9 +172,9 @@ public class Wedge : MonoBehaviour
     {
         rb.useGravity = false;
 
-        Vector3 OriginPos = new Vector3(transform.position.x, transform.position.y + 2f, transform.position.z);
-        Vector3 directionToWedge = Hit.point - OriginPos;
-        float distanceToWedge = Vector3.Distance(OriginPos, Hit.point);
+        Vector3 OriginPos = transform.position + Vector3.up * 2;
+        Vector3 directionToWedge = wedgeHoldPoint - OriginPos;
+        float distanceToWedge = Vector3.Distance(OriginPos, wedgeHoldPoint);
 
         if (distanceToWedge > 0.8f)
         {
@@ -191,14 +186,12 @@ public class Wedge : MonoBehaviour
             if (!hangLockIn)
             {
                 hangLockIn = true;
-                Vector3 newPos = new Vector3(rb.transform.position.x, rb.transform.position.y - slipAmount, rb.transform.position.z);
-                rb.transform.DOMove(newPos, slipAmount * 0.3f + 0.1f);
+                Vector3 newPos = transform.position + Vector3.up * -slipAmount;
+                transform.DOMove(newPos, slipAmount * 0.3f + 0.1f); // ## fix call of Do function in update
             } 
 
-            if (!sm.freeze)
-                sm.freeze = true;
-            if (sm.unlimited)
-                sm.unlimited = false;
+            if (!si.freeze)
+                si.freeze = true;
             rb.linearVelocity = Vector3.zero;
         }
 
@@ -225,10 +218,10 @@ public class Wedge : MonoBehaviour
 
     private void delayedDash()
     {
-        sm.dashing = true;
+        si.dashing = true;
         rb.useGravity = false;
-        direction = cam.forward.normalized;
-        rb.AddForce(direction * wallDashForce * 100f + Vector3.up * dashUpwardsForce, ForceMode.Force);
+        Vector3 applyFroce = cam.forward.normalized * wallDashForce * 100f + Vector3.up * dashUpwardsForce;
+        rb.AddForce(applyFroce, ForceMode.Force);
     }
 
 
@@ -236,24 +229,24 @@ public class Wedge : MonoBehaviour
     {
         StopAllCoroutines();
         rb.useGravity = true;
-        sm.dashing = false;
+        si.dashing = false;
         if (!cm.TouchingSurface && !wr.proximWall) // remove some velocity at end of dash unless tranistioned
-            rb.linearVelocity = rb.linearVelocity * removeVelEndDash;
+            rb.linearVelocity *= removeVelEndDash;
     }
 
-    private void GroundBoost()
+    private void GroundBoost(RaycastHit hit)
     {
         cc.onWedgeBoost();
-        Vector3 OriginPos = new Vector3(rb.position.x, rb.position.y + 2f, rb.position.z);
-        Vector3 direction = -(Hit.point - OriginPos);
+        Vector3 OriginPos = transform.position + Vector3.up * 2;
+        Vector3 direction = OriginPos - hit.point;
 
         rb.AddForce(direction * meleeboostForce, ForceMode.Impulse);
 
 
-        if (sm.wallRunning)
+        if (si.wallRunning)
         {
             wr.exitingWall = true;
-            wr.exitWallTimer = wr.exitWallTime;
+            wr.exitWallTimer = wr.ExitWallTime();
         }
     }
 
@@ -269,10 +262,9 @@ public class Wedge : MonoBehaviour
         timeOnWall = 0f;
         moveTime = 0f;
 
-        sm.wedgeGrabing = false;
-        sm.unlimited = false;
-        sm.restricted = false;
-        sm.freeze = false;
+        si.wedgeGrabing = false;
+        si.restricted = false;
+        si.freeze = false;
 
         rb.useGravity = true;
     }

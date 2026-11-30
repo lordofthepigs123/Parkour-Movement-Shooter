@@ -15,7 +15,7 @@ public class LegBackStepState : LegState
         Co.LastStepSide = LContext.Side;
         Co.StaticNormal[LContext.Side] = Vector3.zero;
         LContext.ThisOppositeInvalidState[LContext.Side] = true;
-        LContext.ReferencePos = LContext.PointOnGround(LContext.ThisIkConstraint.data.root.position); //save current root pos
+        LContext.ReferencePos = LContext.PointOnGround(LContext.ThisLegTransform.position); //save current root pos
         LContext.StartPos = LContext.LockedPosition; //save current target
         LContext.StartNormal = LContext.LockedRotation * Vector3.up;
         LContext.ActiveRatio = 0;
@@ -58,7 +58,7 @@ public class LegBackStepState : LegState
 
         
 
-        bool fullCycle = LContext.ActiveRatio > Co.MinCompleteRatio;
+        bool fullCycle = LContext.ActiveRatio == 1;
         bool hitStepPointValid = LContext.StepCol != null;
         if (fullCycle && hitStepPointValid)
         {
@@ -74,15 +74,14 @@ public class LegBackStepState : LegState
             return thisEState.Search;
         }
 
-        //altarnative into air/jump
-
         return StateKey;
     }
+    public override void FixedUpdateState(){}
 
     private void FindNextIkStridePosition()
     {
         //get ratio _ traveled dis : ToMoveDisStride
-        float progressRatio = LContext.DistanceToCenterProjected(LContext.ThisLegTransform.position, LContext.ReferencePos, LContext.StepPos);
+        float progressRatio = LContext.DistanceToCenterProjected(LContext.ThisLegTransform.position, LContext.ReferencePos, LContext.StepPos); // distance from reference to leg
         float tempToMove;
         if (LContext.StrideOnTransition)
         {
@@ -105,35 +104,40 @@ public class LegBackStepState : LegState
         if (progressRatio > LContext.ActiveRatio) // initiate break if decreasing ratio
         {
             //Determine if current progressRatio speed is too fast compared to player velocity
-            float approxDis = FootFlatVelocity().magnitude * Co.SpeedLimiterThreshold * Time.deltaTime; // distance allowed to travel before modifying
+            float fFlatSpeed = FootFlatVelocity().magnitude;
+            float speedClamped = Mathf.Clamp(fFlatSpeed, Co.MinAproxerVel, Mathf.Infinity);
+            float approxDis = speedClamped * Co.SpeedLimiterThreshold * Time.deltaTime; // distance allowed to travel before modifying
             float ratioDif = progressRatio - LContext.ActiveRatio;
-            float ratioDis = ratioDif * tempToMove;
+            float ratioDis = ratioDif * tempToMove; // distance between active and progress
             float distanceOvershoot = ratioDis - approxDis;
-            if (distanceOvershoot <= 0)
+            if (distanceOvershoot <= 0 && fFlatSpeed > Co.MinAproxerVel)
             {
                 LContext.ActiveRatio = progressRatio;
             }
             else
-            { // clamp to removeovershoot (slows down speed)
+            { // (slows down speed)
                 LContext.ActiveRatio += approxDis / tempToMove;
             }
         }
         else
         { // legs break speed
-            LContext.ActiveRatio = Mathf.Clamp(LContext.ActiveRatio + Co.BreakMult * Time.deltaTime, 0, 1);
+            LContext.ActiveRatio += Co.BreakMult * Time.deltaTime;
         }
+
+        LContext.ActiveRatio = Mathf.Clamp(LContext.ActiveRatio, 0, 1);
 
         Vector3 transitionNormal = Vector3.Lerp(LContext.StartNormal, LContext.ThisStepNormal, LContext.ActiveRatio).normalized; // Lerped normal between start surface and final
         Vector3 footNormal = LContext.BlendBoolNormal(transitionNormal, Co.RootBodyTransform.up);
 
-        float footRotAngle = Co.FootRotCurve.Evaluate(1 - LContext.ActiveRatio) * 90 * Co.FootLiftMult; // scale rotation magnitude based on foot lift mult
-        LContext.StrideRotation = Quaternion.AngleAxis(footRotAngle, Vector3.right) * Quaternion.FromToRotation(Vector3.up, footNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, Vector3.up));
-
         //calc animation graph forward stride progress horizontal
         float horizontalPosRatio = Co.StrideCurve.Evaluate(LContext.ActiveRatio);
+
+        float footRotAngle = Co.FootRotCurve.Evaluate(horizontalPosRatio) * 90 * Co.FootLiftMult; // scale rotation magnitude based on foot lift mult
+        LContext.StrideRotation = Quaternion.FromToRotation(Vector3.up, footNormal) * Quaternion.FromToRotation(Vector3.forward, Vector3.ProjectOnPlane(Co.RootBodyTransform.forward, Vector3.up)) * Quaternion.AngleAxis(footRotAngle, Vector3.right);
+        
         //calc animation graph height
-        float normalMult = Co.StrideHeightCurve.Evaluate(1 - LContext.ActiveRatio);
-        Vector3 normalAdd = Co.FootLiftMult * normalMult * footNormal + CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegNormal); // anti clip rise;
+        float normalMult = Co.StrideHeightCurve.Evaluate(horizontalPosRatio);
+        Vector3 normalAdd = Co.FootLiftMult * normalMult * footNormal + CalcAntiClipRise(LContext.StrideRotation, LContext.ThisLegNormal); // anti clip rise
 
         Vector3 toStepDif = LContext.StepPos - LContext.StartPos;
         LContext.StridePos = LContext.StartPos + toStepDif * horizontalPosRatio + normalAdd;

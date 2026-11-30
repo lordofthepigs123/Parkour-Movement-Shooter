@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Melee : MonoBehaviour
@@ -14,7 +12,7 @@ public class Melee : MonoBehaviour
 
     public bool active;
 
-    [SerializeField] protected PlayerStateMachine sm;
+    [SerializeField] protected MovementStateInterface si;
     [SerializeField] protected Wedge wedge;
     [SerializeField] protected WallRunning wr;
     [SerializeField] protected PlayerCam cam;
@@ -129,10 +127,10 @@ public class Melee : MonoBehaviour
                         meleeboostForce = meleeboostForce / ps.weight.Value * 100;
                         rb.AddForce(direction * meleeboostForce, ForceMode.Impulse);
 
-                        if (sm.wallRunning)
+                        if (si.wallRunning)
                         {
                             wr.exitingWall = true;
-                            wr.exitWallTimer = wr.exitWallTime;
+                            wr.exitWallTimer = wr.ExitWallTime();
                         }
                     }
                 }
@@ -196,10 +194,10 @@ public class Melee : MonoBehaviour
                 rb.AddForce(direction * newParryForce, ForceMode.Impulse);
                 ms.pParry = false;
 
-                if (sm.wallRunning)
+                if (si.wallRunning)
                 {
                     wr.exitingWall = true;
-                    wr.exitWallTimer = wr.exitWallTime;
+                    wr.exitWallTimer = wr.ExitWallTime();
                 }
             }
         }

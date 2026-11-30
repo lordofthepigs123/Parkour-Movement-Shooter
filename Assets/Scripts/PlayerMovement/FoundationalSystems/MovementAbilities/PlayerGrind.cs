@@ -61,7 +61,7 @@ public class PlayerGrind : Attacher
     [Header("Components")]
     public RailScript currentRailScript;// obtained by RailDetectorHandler
     public Collider currentRailCol;// obtained by RailDetectorHandler
-    private PlayerStateMachine sm;
+    private MovementStateInterface si;
     private PlayerColliderManager cm;
     private HeatHandler hh;
 
@@ -85,7 +85,7 @@ public class PlayerGrind : Attacher
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
-        sm = GetComponent<PlayerStateMachine>();
+        si = GetComponent<MovementStateInterface>();
         ih = GetComponent<InputHandler>();
         cm = GetComponent<PlayerColliderManager>();
         hh = GetComponent<HeatHandler>();
@@ -125,7 +125,7 @@ public class PlayerGrind : Attacher
             if (!ih.heldE && !ih.keyE)
             {
                 state = GrindState.inHop;
-                sm.inHop = true;
+                si.inHop = true;
                 hopTimer = 0;
                 extraProximityTimer = extraProximityTime;
                 semiProximity = true;
@@ -176,7 +176,7 @@ public class PlayerGrind : Attacher
             }
             if ((ih.heldE || !ih.keyE) && !ih.activatedE && currentPos != 1 && currentPos != 0)
             {
-                sm.inHop = false;
+                si.inHop = false;
                 checkEnterSwing();
                 return;
             }
@@ -214,7 +214,7 @@ public class PlayerGrind : Attacher
             {
                 removeJoint();
                 state = GrindState.inHop;
-                sm.inHop = true;
+                si.inHop = true;
                 hopTimer = 0;
 
                 initialUp = triggerNormal;
@@ -249,7 +249,7 @@ public class PlayerGrind : Attacher
             {
                 stepUp(toAboveRailDis().y);
                 state = GrindState.inHop;
-                sm.inHop = true;
+                si.inHop = true;
                 hopTimer = 0;
 
                 initialUp = triggerNormal;
@@ -309,8 +309,8 @@ public class PlayerGrind : Attacher
             }
             if (rb.linearVelocity.magnitude > grindSpeed)
             {
-                sm.accelRail = false;
-                sm.grinding = true;
+                si.accelRail = false;
+                si.grinding = true;
                 state = GrindState.grindRail;
                 Debug.Log("enter grinder");
             }
@@ -339,8 +339,8 @@ public class PlayerGrind : Attacher
             if (Vector3.Dot(tangentSpline, inputDir) <= 0 && rb.linearVelocity.magnitude < grindSpeed * 0.8f)
             {
                 //Debug.Log("switch to onRail");
-                sm.grinding = false;
-                sm.accelRail = true;
+                si.grinding = false;
+                si.accelRail = true;
                 state = GrindState.onRail;
             }
             return;
@@ -553,7 +553,7 @@ public class PlayerGrind : Attacher
     private void lockRail()
     {
         SetAboveRail(true);
-        sm.accelRail = true;
+        si.accelRail = true;
         state = GrindState.onRail;
         cm.EnableCol(false, currentRailCol);//disable collisions between player and rail
         //set velocity projected and warped along tangent
@@ -575,7 +575,7 @@ public class PlayerGrind : Attacher
     {
         if (exitTimer > exitTime)
         {
-            sm.exitingSlope = false;
+            si.exitingSlope = false;
             state = GrindState.idle;
         }
         else
@@ -607,9 +607,9 @@ public class PlayerGrind : Attacher
         Debug.Log("exitRail");
         state = GrindState.exiting;
         SetAboveRail(false);
-        sm.grinding = false;
-        sm.accelRail = false;
-        sm.exitingSlope = true;
+        si.grinding = false;
+        si.accelRail = false;
+        si.exitingSlope = true;
         SPready = true;
 
         exitTimer = 0;
@@ -625,11 +625,11 @@ public class PlayerGrind : Attacher
         Debug.Log("exit Standard");
         state = GrindState.exiting;
         SetAboveRail(false);
-        sm.grinding = false;
-        sm.accelRail = false;
-        sm.swinging = false;
-        sm.inHop = false;
-        sm.exitingSlope = true;
+        si.grinding = false;
+        si.accelRail = false;
+        si.swinging = false;
+        si.inHop = false;
+        si.exitingSlope = true;
 
         exitTimer = 0;
     }
@@ -666,7 +666,7 @@ public class PlayerGrind : Attacher
     {
         Debug.Log("entering Swing");
         state = GrindState.enterSwing;
-        sm.swinging = true;
+        si.swinging = true;
 
         enterSwingTimer = 0;
         extraProximityTimer = extraProximityTime;
@@ -678,7 +678,7 @@ public class PlayerGrind : Attacher
     private void transitionToGrind()
     {
         enterRail();
-        sm.swinging = false;
+        si.swinging = false;
         removeJoint();
     }
 
@@ -758,8 +758,8 @@ public class PlayerGrind : Attacher
     {
         Debug.Log("exiting Swing");
         state = GrindState.exiting;
-        sm.swinging = false;
-        sm.exitingSlope = true;
+        si.swinging = false;
+        si.exitingSlope = true;
         removeJoint();
         SPready = true;
         //add boost that is semi proportional to velocity but curves out to maxboost

@@ -42,22 +42,25 @@ public abstract class EnviromentInteractionState : BaseState<EnviromentInteracti
         targetTrans.localRotation = Context.LockedHipRotation;
     }
 
-    protected void CalculateStrideHipHeight()
+    protected void CalculateGeneralHipHeight()
     {
         //lower height based on foot distance cycle and speed
-        Vector3 footDif = Context.FootTransform[EnviromentInteractionContext.EBodySide.LEFT].position - Context.FootTransform[EnviromentInteractionContext.EBodySide.RIGHT].position;
+        Vector3 footDif = Context.FootTransform[Side.LEFT].position - Context.FootTransform[Side.RIGHT].position;
         footDif = Vector3.ProjectOnPlane(footDif, Context.SmoothPlayerNormal);
         float disRatio = footDif.magnitude / (Context.FrontalStride + Context.BackStride + 0.3f);
         disRatio = Mathf.Clamp(disRatio, 0, 1);
         float normalMult = Context.HipDisToHeight.Evaluate(disRatio);
+
         //lower height on slopes
         float slopeMult = 0;
         if (Context.SmoothPlayerNormal != Vector3.zero) 
-            slopeMult = Context.SlopeLowerMax * Mathf.Clamp(Vector3.Angle(Vector3.up, Context.SmoothPlayerNormal)/90,0,1);
-        //Calculate hip 'Compersions' / 'Expansions' as a result of impulse forces
-        Vector3 accelVert = -Vector3.Project(Context.Mr.FixedRbNetAccel, Context.RootBodyTransform.up);
-        Vector3 accelOff = -(Context.Mr.FixedRbNetAccel + accelVert);
+            slopeMult = Context.SlopeLowerMax * Mathf.Clamp(Vector3.Angle(Vector3.up, Context.SmoothPlayerNormal) / 90, 0, 1);
+        
+        //Calculate hip offset on normal when resisting
 
+        //Calculate hip 'Compersions' / 'Expansions' as a result of landing impulse forces
+        Vector3 accelVert = -Vector3.Project(Context.Si.FixedRbNetAccel, Context.RootBodyTransform.up);
+        Vector3 accelOff = -(Context.Si.FixedRbNetAccel + accelVert);
         float multVert = Context.MaxHipFlexVert * (1 - (float)Math.Pow(Math.E, -accelVert.magnitude / Context.HipFlexMod)); // Max (1 - e^-x/a)
         float multOff = Context.MaxHipFlexOff * (1 - (float)Math.Pow(Math.E, -accelOff.magnitude / Context.HipFlexMod));
         if (float.IsNaN(multVert))
@@ -73,13 +76,11 @@ public abstract class EnviromentInteractionState : BaseState<EnviromentInteracti
         //set desi position
         float offMult = normalMult * Context.FootLiftMult - slopeMult;
         Vector3 tBounceOffset;
-
         if (float.IsNaN(offMult))
             tBounceOffset = Vector3.zero;
         else
             tBounceOffset = Context.RootBodyTransform.up * offMult;
         Context.BounceOffset = Vector3.Lerp(Context.BounceOffset, tBounceOffset, Context.HipBounceSmooth * Time.deltaTime);
-
 
         Vector3 tAccelOffset = accelVert + accelOff;
         float difference = (Context.HipPos - tAccelOffset).magnitude;
